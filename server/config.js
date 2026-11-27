@@ -1,0 +1,33 @@
+// Server configuration from environment variables (and .env, if present). See .env.example.
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+export function loadConfig(env = process.env) {
+  if (env === process.env && existsSync('.env')) process.loadEnvFile('.env');
+  const appUrl = (env.APP_URL || 'http://localhost:3000').replace(/\/+$/, '');
+  const config = {
+    clientId: env.PROCORE_CLIENT_ID || '',
+    clientSecret: env.PROCORE_CLIENT_SECRET || '',
+    loginUrl: (env.PROCORE_LOGIN_URL || 'https://login-sandbox.procore.com').replace(/\/+$/, ''),
+    apiUrl: (env.PROCORE_API_URL || 'https://sandbox.procore.com').replace(/\/+$/, ''),
+    // Procore's web app, for "Open in Procore" links (api.procore.com → app.procore.com; sandboxes use one host).
+    webUrl: (env.PROCORE_WEB_URL || (env.PROCORE_API_URL || 'https://sandbox.procore.com').replace('://api.', '://app.')).replace(/\/+$/, ''),
+    appUrl,
+    redirectUri: appUrl + '/auth/callback',
+    port: Number(env.PORT) || 3000,
+    sessionSecret: env.SESSION_SECRET || '',
+    dataDir: resolve(env.DATA_DIR || './data'),
+    syncMaxAgeMs: (Number(env.SYNC_MAX_AGE_HOURS) || 12) * 3600 * 1000,
+    // Procore logins (emails) that are always admins of this app – they can't be demoted from the Admin page.
+    adminEmails: String(env.ADMIN_EMAILS || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean),
+    // Only Procore logins (emails) at these domains may sign in.
+    allowedEmailDomains: String(env.ALLOWED_EMAIL_DOMAINS || 'podiumdevelopments.com').split(',')
+      .map(s => s.trim().toLowerCase().replace(/^@/, '')).filter(Boolean),
+    secureCookies: appUrl.startsWith('https://')
+  };
+  config.procoreConfigured = !!(config.clientId && config.clientSecret);
+  if (config.procoreConfigured && config.sessionSecret.length < 32) {
+    throw new Error('SESSION_SECRET must be at least 32 characters (see .env.example).');
+  }
+  return config;
+}

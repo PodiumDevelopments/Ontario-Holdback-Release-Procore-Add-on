@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Form 6 – Admin</title>
+<!-- @css src/pages/base.css -->
+<style>
+  main { max-width: 1180px; }
+  h2 { font-size: 17px; margin: 30px 0 4px; }
+  h2 + .sub { margin-bottom: 12px; font-size: 14px; }
+  th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  .toolbar { display: flex; gap: 10px 16px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+  .toolbar .grow { flex: 1; }
+
+  table { width: 100%; border-collapse: separate; border-spacing: 0; background: #fff; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid #eef0f3; vertical-align: top; }
+  th { font-size: 12px; color: var(--muted); font-weight: 600; background: #fafbfc; text-transform: uppercase; letter-spacing: .03em; }
+  tr:last-child td { border-bottom: 0; }
+  td { font-size: 14px; }
+  td .meta { margin-top: 2px; }
+  tr.others td { background: #fafbfc; }
+  .who { font-weight: 600; }
+  .you { font-size: 11.5px; font-weight: 600; color: var(--accent-ink); background: var(--accent-soft); border-radius: 999px; padding: 1px 7px; margin-left: 6px; }
+  select.role { font: inherit; padding: 5px 6px; border: 1px solid var(--line); border-radius: 5px; background: #fff; min-width: 190px; max-width: 100%; }
+  select.role.changed { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .save-state { font-size: 12.5px; margin-top: 4px; min-height: 16px; }
+  .save-state.ok { color: var(--ok); } .save-state.err { color: var(--red); }
+  .rules-bar { display: flex; gap: 12px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 1px 8px; }
+  .tag.admin { background: var(--accent-soft); color: var(--accent-ink); }
+  .tag.editor { background: #e8effd; color: var(--blue); }
+  .tag.viewer { background: #eef0f3; color: var(--ink); }
+  .tag.none { background: #fee4e2; color: var(--red); }
+  .empty { text-align: center; color: var(--muted); padding: 40px; }
+  .spinner { display: inline-block; width: 18px; height: 18px; margin-right: 10px; vertical-align: -4px;
+             border: 2.5px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
+  .table-wrap { overflow-x: auto; }
+</style>
+</head>
+<body>
+<header class="app-banner"><div class="inner">
+  <a class="brand" href="index.html" title="Home"><img class="brand-logo" alt="Podium"><span>Annual Holdback Release</span></a>
+  <nav class="app-nav"><a href="contracts.html">Contracts</a><a href="dashboard.html">Packages</a><a href="setup.html">Setup</a></nav>
+  <div class="app-user" id="app-user" hidden><span class="avatar" id="app-avatar"></span><span id="app-user-name"></span><button type="button" id="app-signout">Sign out</button></div>
+</div></header>
+<main>
+  <h1>Users &amp; Permissions</h1>
+
+  <div class="notice" id="notice" hidden></div>
+
+  <div id="admin-body" hidden>
+    <h2>Access by Procore Permission Template</h2>
+    <p class="sub" id="rules-sub" hidden></p>
+    <div class="toolbar">
+      <span class="meta" id="sync-state"></span>
+      <span class="grow"></span>
+      <button type="button" class="link" id="sync" title="Read everyone's company permission templates again, with your Procore access">Sync from Procore</button>
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Company permission template</th><th>People in Procore</th><th>Permission in this app</th></tr></thead>
+      <tbody id="rules"><tr><td colspan="3" class="empty"><span class="spinner" role="status" aria-label="Loading"></span>Loading Procore permission templates…</td></tr></tbody>
+    </table></div>
+    <div class="rules-bar">
+      <button type="button" class="primary" id="save-rules" disabled>Save access rules</button>
+      <span class="save-state" id="rules-state"></span>
+    </div>
+
+    <h2>Activity</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>User</th><th>Permission</th><th>Last active</th><th>Sign-ins</th><th class="num">Packages created</th><th>Last action</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="6" class="empty"><span class="spinner" role="status" aria-label="Loading"></span>Loading users…</td></tr></tbody>
+    </table></div>
+  </div>
+</main>
+
+<!-- @base64 letterhead-logo templates/letterhead-logo.png -->
+<!-- @js src/core/form6-fields.js -->
+<!-- @js src/core/format.js -->
+<!-- @js src/core/model.js -->
+<!-- @js src/core/local-store.js -->
+<!-- @js src/core/remote-store.js -->
+<!-- @js src/core/banner.js -->
+<script>
+(async () => {
+  const $ = id => document.getElementById(id);
+  const store = await DataSource.pick();
+  AppBanner.init(store);
+  const showNotice = html => { $('notice').innerHTML = html; $('notice').hidden = false; };
+
+  if (!store.remote) { showNotice('User permissions are managed on the Procore-connected server. This copy of the app runs in this browser only.'); return; }
+  if (!store.sessionInfo.isAdmin) { showNotice('Only admins can see this page. <a href="contracts.html">Back to the contracts</a>'); return; }
+  $('admin-body').hidden = false;
+
+  const LABEL = { admin: 'Admin', editor: 'Editor', viewer: 'View only', none: 'No access' };
+  const tag = r => `<span class="tag ${r}">${LABEL[r]}</span>`;
+  const myLogin = (store.sessionInfo.user && store.sessionInfo.user.login) || '';
+  const ago = iso => {
+    if (!iso) return '<span class="meta">—</span>';
+    const d = new Date(iso), mins = Math.round((Date.now() - d) / 60000);
+    const rel = mins < 2 ? 'Just now' : mins < 60 ? mins + ' min ago' : mins < 1440 ? Math.round(mins / 60) + ' h ago' : Math.round(mins / 1440) + ' days ago';
+    return `${rel}<div class="meta">${d.toLocaleDateString('en-CA', { year: 'numeric', month: 'short', day: 'numeric' })}</div>`;
+  };
+  const when = iso => new Date(iso).toLocaleString('en-CA', { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+  let data = null;
+  // The rules being edited: { templates: { [company permission template]: permission }, others: permission } – saved with the Save button.
+  let draft = null;
+  const savedRules = () => data.access || { templates: {}, others: data.defaultRole };
+  const rulesChanged = () => JSON.stringify(normal(draft)) !== JSON.stringify(normal(savedRules())) || !data.access;
+  const normal = r => ({ others: r.others, templates: Object.fromEntries(Object.entries(r.templates).filter(([, v]) => v).sort()) });
+
+  function renderSync() {
+    const s = data.sync;
+    $('sync').hidden = !data.companyId;
+    $('sync-state').innerHTML = !data.companyId ? ''
+      : !s ? 'Not synced yet'
+      : (s.syncedAt ? `Synced ${when(s.syncedAt)}` : '') +
+        (s.error ? ` <span style="color:var(--red)">Last sync failed: ${Fmt.esc(s.error)}</span>` : '');
+  }
+
+  // ---------- access by Procore company permission template ----------
+  function renderRules() {
+    if (!data.companyId) {
+      $('rules').innerHTML = '<tr><td colspan="3" class="empty">Choose a Procore company on the Contracts page first.</td></tr>';
+      $('save-rules').disabled = true;
+      return;
+    }
+    const s = data.access;
+    // Only shown until rules are saved for the company.
+    $('rules-sub').hidden = !!s;
+    $('rules-sub').innerHTML = s ? '' : `<b>No rules saved yet</b> – everyone is ${LABEL[data.defaultRole]}.`;
+    // key null = the "Everyone else" rule.
+    const roleSelect = (key, value, withOthers) => `<select class="role" ${key === null ? 'data-others="1"' : `data-rule="${Fmt.esc(key)}"`} ` +
+      `aria-label="Permission for ${Fmt.esc(key === null ? 'everyone else' : key)}">` +
+      (withOthers ? `<option value="" ${!value ? 'selected' : ''}>Same as everyone else (${LABEL[draft.others]})</option>` : '') +
+      data.roles.map(r => `<option value="${r}" ${r === value ? 'selected' : ''}>${LABEL[r]}</option>`).join('') + '</select>';
+    const rows = data.procoreTemplates.map(({ name, people: n }) =>
+      `<tr><td>${Fmt.esc(name)}</td><td>${n ? n + (n === 1 ? ' person' : ' people') : '<span class="meta">—</span>'}</td>
+        <td>${roleSelect(name, draft.templates[name] || '', true)}</td></tr>`);
+    rows.push(`<tr class="others"><td><b>Everyone else</b></td>
+      <td><span class="meta">—</span></td><td>${roleSelect(null, draft.others, false)}</td></tr>`);
+    $('rules').innerHTML = (data.procoreTemplates.length ? '' : '<tr><td colspan="3" class="meta">No company permission templates yet. Click Sync from Procore.</td></tr>') + rows.join('');
+    $('save-rules').disabled = !rulesChanged();
+  }
+  $('rules').addEventListener('change', e => {
+    const sel = e.target.closest('select[data-rule], select[data-others]'); if (!sel) return;
+    if (sel.dataset.others) draft.others = sel.value;
+    else if (sel.value) draft.templates[sel.dataset.rule] = sel.value; else delete draft.templates[sel.dataset.rule];
+    $('rules-state').className = 'save-state'; $('rules-state').textContent = rulesChanged() ? 'Not saved yet' : '';
+    renderRules();
+  });
+  $('save-rules').addEventListener('click', async () => {
+    $('save-rules').disabled = true; $('rules-state').className = 'save-state'; $('rules-state').textContent = 'Saving…';
+    try {
+      await store.api('PUT', '/api/admin/access', draft);
+      await load(false);
+      $('rules-state').className = 'save-state ok'; $('rules-state').textContent = 'Saved – applies to everyone straight away';
+      if (!(await store.session()).isAdmin) location.href = 'contracts.html';
+    } catch (err) {
+      $('rules-state').className = 'save-state err'; $('rules-state').textContent = err.message;
+      $('save-rules').disabled = false;
+    }
+  });
+
+  // ---------- activity: who uses the app and what they did (read only) ----------
+  const monthName = ym => { const [y, m] = String(ym || '').split('-').map(Number); return m ? Fmt.MONTHS[m - 1] + ' ' + y : ''; };
+  function renderPeople() {
+    $('rows').innerHTML = data.users.length ? data.users.map(u => {
+      const you = u.login && u.login === myLogin;
+      const la = u.lastAction;
+      return `<tr>
+        <td><span class="who">${Fmt.esc(u.name || u.login)}</span>${you ? '<span class="you">You</span>' : ''}<div class="meta">${Fmt.esc(u.login)}</div></td>
+        <td>${tag(u.role)}<div class="meta">${u.fixedAdmin ? 'Server admin' : u.procoreTemplate ? Fmt.esc(u.procoreTemplate) : data.sync ? 'No company template' : ''}</div></td>
+        <td>${ago(u.lastSeenAt)}${u.signedIn ? '' : '<div class="meta">Signed out</div>'}</td>
+        <td>${u.signIns || '<span class="meta">—</span>'}${u.firstSignInAt ? `<div class="meta">First ${new Date(u.firstSignInAt).toLocaleDateString('en-CA', { year: 'numeric', month: 'short', day: 'numeric' })}</div>` : ''}</td>
+        <td class="num">${u.packagesCreated || '<span class="meta">—</span>'}</td>
+        <td>${la ? `${Fmt.esc(la.what)}<div class="meta">${Fmt.esc(monthName(la.month))}${la.projectName ? ' · ' + Fmt.esc(la.projectName) : ''} · ${when(la.at)}</div>` : '<span class="meta">—</span>'}</td>
+      </tr>`;
+    }).join('') : '<tr><td colspan="6" class="empty">No users yet.</td></tr>';
+  }
+
+  /** sync: read everyone's company permission templates again first, with this admin's Procore access. */
+  async function load(sync) {
+    data = await store.api('GET', '/api/admin/users' + (sync ? '?sync=1' : ''));
+    const s = savedRules();
+    draft = { templates: { ...s.templates }, others: s.others };
+    renderSync(); renderRules(); renderPeople();
+  }
+
+  $('sync').addEventListener('click', async () => {
+    if (data && data.access && rulesChanged() && !confirm('Syncing reloads this page\'s data and drops your unsaved rule changes. Continue?')) return;
+    $('sync').disabled = true; $('sync').textContent = 'Reading from Procore…';
+    try { await load(true); } catch (err) { showNotice(Fmt.esc(err.message)); }
+    finally { $('sync').disabled = false; $('sync').textContent = 'Sync from Procore'; }
+  });
+  window.addEventListener('beforeunload', e => { if (draft && data && data.access && rulesChanged()) e.preventDefault(); });
+
+  try { await load(false); } catch (err) { $('rules').innerHTML = ''; $('rows').innerHTML = ''; showNotice('Could not load the users: ' + Fmt.esc(err.message)); }
+})();
+</script>
+</body>
+</html>

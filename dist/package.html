@@ -1,0 +1,2009 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Form 6 – Monthly release package</title>
+<style>/* src/pages/base.css */
+/* Shared look for all pages – Procore orange accent. */
+:root {
+  --accent: #FF5200; --accent-hover: #E04800; --accent-ink: #C23E00; --accent-soft: #FFF1EA; --accent-row: #FFF4EC;
+  --ok: #0a6b4f; --ok-soft: #e8f5ef;
+  --red: #b42318; --amber: #9a5b00; --blue: #1d4ed8;
+  --ink: #1d2433; --muted: #667085; --line: #d9dde3; --bg: #f5f6f8;
+}
+* { box-sizing: border-box; }
+body { font: 15px/1.45 "Segoe UI", system-ui, sans-serif; color: var(--ink); background: var(--bg); margin: 0; }
+main { margin: 28px auto; padding: 0 20px 60px; }
+a { color: var(--accent-ink); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+nav.tabs { display: flex; gap: 4px; margin-bottom: 18px; }
+nav.tabs a { padding: 6px 12px; border-radius: 6px; color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 600; }
+nav.tabs a.on { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+nav.tabs a:hover:not(.on) { color: var(--ink); }
+
+h1 { font-size: 22px; margin: 0 0 4px; }
+.sub { color: var(--muted); margin: 0 0 18px; }
+.hint { color: var(--muted); font-size: 13px; }
+.meta { font-size: 12.5px; color: var(--muted); }
+
+button, .btn { font: inherit; border-radius: 6px; padding: 7px 14px; cursor: pointer; border: 1px solid var(--line);
+               background: #fff; color: var(--ink); text-decoration: none; white-space: nowrap; display: inline-block; }
+button:hover, .btn:hover { background: #f9fafb; }
+button.primary, .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button.primary:hover, .btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.btn.outline { border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.btn.outline:hover { background: var(--accent-soft); }
+button.small { padding: 4px 10px; font-size: 13px; }
+button.link { border: 0; background: none; padding: 2px 4px; color: var(--muted); font-size: 13px; text-decoration: underline; }
+button.link:hover { color: var(--ink); background: none; }
+button.link.danger:hover { color: var(--red); }
+button[disabled] { opacity: .5; cursor: default; }
+
+fieldset { border: 1px solid var(--line); border-radius: 8px; background: #fff; padding: 14px 18px 6px; margin: 0 0 16px; }
+legend { font-weight: 600; padding: 0 6px; }
+.field { margin-bottom: 12px; }
+.field > label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+.field input, .field textarea, .field select { width: 100%; font: inherit; padding: 7px 9px; border: 1px solid var(--line); border-radius: 5px; background: #fff; }
+.field textarea { min-height: 58px; resize: vertical; }
+.field .hint { margin-top: 3px; font-size: 12.5px; }
+input::placeholder, textarea::placeholder { color: #a0a7b4; font-style: italic; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+.check { display: flex; gap: 8px; align-items: flex-start; font-weight: 600; cursor: pointer; }
+.check input { margin-top: 3px; }
+
+.badge { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.b-overdue { background: #fee4e2; color: var(--red); }
+.b-soon { background: #fff4e0; color: var(--amber); }
+.b-publish { background: var(--accent-soft); color: var(--accent-ink); }
+.b-upcoming { background: #f2f4f7; color: #475467; }
+.b-processing { background: #e0eaff; color: var(--blue); }
+.b-released { background: var(--ok-soft); color: var(--ok); }
+
+.notice { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; font-size: 14px; }
+[hidden] { display: none !important; }
+
+dialog { border: 0; border-radius: 10px; padding: 0; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+dialog::backdrop { background: rgba(16,24,40,.5); }
+.dlg-head { padding: 12px 20px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.dlg-body { padding: 16px 20px; max-height: 70vh; overflow: auto; }
+.dlg-foot { padding: 12px 20px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: 8px; }
+
+/* Top banner on every app page (markup in each page, filled in by src/core/banner.js) */
+.app-banner { background: #fff; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 20; }
+.app-banner .inner { display: flex; align-items: center; gap: 28px; padding: 0 24px; height: 60px; max-width: 1440px; margin: 0 auto; }
+.app-banner .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--ink); flex-shrink: 0; }
+.app-banner .brand-logo { height: 30px; width: auto; }
+.app-banner .brand span { font-weight: 700; font-size: 15px; padding-left: 12px; border-left: 1px solid var(--line); }
+.app-banner .app-project { margin-left: -16px; font-size: 13px; font-weight: 600; color: var(--accent-ink); background: var(--accent-soft);
+                           padding: 3px 10px; border-radius: 999px; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; }
+.app-banner .app-project[hidden] { display: none; }
+.app-banner .app-nav { display: flex; gap: 4px; height: 100%; }
+.app-banner .app-nav a { display: flex; align-items: center; padding: 0 12px; color: var(--muted); text-decoration: none; font-weight: 600; font-size: 14px;
+                         border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.app-banner .app-nav a:hover { color: var(--ink); }
+.app-banner .app-nav a.on { color: var(--ink); border-bottom-color: var(--accent); }
+.app-banner .app-user { margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.app-banner .app-user[hidden] { display: none; }
+.app-banner .avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; font-size: 12.5px;
+                      display: grid; place-items: center; }
+.app-banner #app-user-name { font-weight: 600; }
+.app-banner #app-signout { margin-left: 4px; padding: 5px 12px; border: 1px solid var(--line); border-radius: 6px; text-decoration: none; color: var(--ink); font-size: 13px; }
+.app-banner #app-signout:hover { background: #f9fafb; }
+.app-banner .role-tag { font-size: 12px; font-weight: 600; color: #475467; background: #f2f4f7; border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+/* Shown to people with view-only access in place of edit controls */
+.view-only-note { font-size: 13px; color: var(--muted); }
+@media (max-width: 760px) {
+  .app-banner .inner { gap: 12px; padding: 0 16px; }
+  .app-banner .brand span, .app-banner #app-user-name { display: none; }
+  .app-banner .app-nav a { padding: 0 8px; }
+}
+</style>
+<style>
+  main { max-width: 1180px; }
+  .head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 24px; margin-bottom: 8px; }
+  .head h1 { margin-bottom: 0; }
+  .head .grow { flex: 1; }
+
+  .panel { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin-bottom: 14px; }
+  .panel h2 { font-size: 15px; margin: 0 0 10px; }
+  .checks { list-style: none; margin: 0; padding: 0; }
+  .checks li { padding: 6px 10px; border-radius: 6px; margin-bottom: 6px; font-size: 14px; }
+  .checks li.error { background: #fdecec; color: var(--red); }
+  .checks li.warn { background: #fff4e0; color: #8a5a00; }
+  .checks li.ok { background: var(--ok-soft); color: var(--ok); }
+  .checks li.info { background: #f2f4f7; color: #475467; }
+
+  .pkg-meta { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; font-size: 13px; color: var(--muted); margin: 2px 0 10px; }
+  .b-open { background: #fff4e0; color: #8a5a00; } .b-closed { background: var(--ok-soft); color: var(--ok); }
+  select.status-pick { font: inherit; font-size: 13px; font-weight: 600; padding: 3px 6px; border-radius: 999px; border: 1px solid var(--line); cursor: pointer; }
+  select.status-pick.s-open { background: #fff4e0; color: #8a5a00; border-color: #f3d9a6; } select.status-pick.s-closed { background: var(--ok-soft); color: var(--ok); border-color: #b9e0cd; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+  .row label { font-size: 13px; color: var(--muted); font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .row input[type=date] { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 5px; }
+  .doc { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .doc .t { font-weight: 600; }
+  .doc .grow { flex: 1; }
+
+  table { width: 100%; border-collapse: separate; border-spacing: 0; background: #fff; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #eef0f3; vertical-align: top; }
+  th { font-size: 12.5px; color: var(--muted); font-weight: 600; background: #fafbfc; }
+  tr:last-child td { border-bottom: 0; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .vendor { font-weight: 600; }
+  a.amount-link { font-weight: 700; color: var(--ink); text-decoration: underline; text-decoration-color: #c9ced6; text-underline-offset: 3px; }
+  a.amount-link:hover { color: var(--accent-ink); text-decoration-color: currentColor; }
+  .links { display: flex; gap: 2px; flex-wrap: wrap; }
+  .notice.ok { border-left-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+  .letter-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  tr.total-row td { font-weight: 700; background: #f4f5f7; border-top: 2px solid var(--line); }
+  .empty { text-align: center; color: var(--muted); padding: 40px; }
+  .download { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .download .primary { font-size: 15px; padding: 9px 18px; }
+
+  dialog#preview { width: min(900px, 96vw); height: 94vh; overflow: hidden; }
+  dialog#preview[open] { display: flex; flex-direction: column; }
+  dialog#preview iframe { flex: 1; border: 0; width: 100%; background: #e9ebef; }
+</style>
+</head>
+<body>
+<header class="app-banner"><div class="inner">
+  <a class="brand" href="index.html" title="Home"><img class="brand-logo" alt="Podium"><span>Annual Holdback Release</span></a>
+  <nav class="app-nav"><a href="contracts.html">Contracts</a><a href="dashboard.html" class="on">Packages</a><a href="setup.html">Setup</a></nav>
+  <div class="app-user" id="app-user" hidden><span class="avatar" id="app-avatar"></span><span id="app-user-name"></span><button type="button" id="app-signout">Sign out</button></div>
+</div></header>
+<main>
+
+  <div class="head">
+    <div><h1 id="title">Monthly Release Package</h1><p class="sub" id="subtitle" style="margin:4px 0 0"></p></div>
+    <span class="grow"></span>
+    <a href="contracts.html" id="change-link">&larr; Change the contracts in this package</a>
+  </div>
+  <div class="pkg-meta" id="pkg-meta"></div>
+  <div class="row" style="margin:0 0 12px">
+    <label title="The date on the letters, and the date of the contract on Form 6 (the intended payment date is 74 days later)">Package date <input type="date" id="letter-date"></label>
+  </div>
+
+  <div class="notice" id="notice" hidden></div>
+  <!-- Only problems that stop the documents (e.g. missing owner or lien details) are shown here. -->
+  <ul class="checks" id="checks" hidden></ul>
+
+
+  <div class="panel">
+    <h2>1. Trade Letters</h2>
+    <table>
+      <thead><tr><th>Trade</th><th>Anniversary</th><th class="num">Net holdback</th><th>Payment date</th><th>Trade letter</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="5" class="empty">Loading…</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="panel">
+    <h2>2. Owner Letter</h2>
+    <div class="doc">
+      <span class="t">Letter to the owner and Form 6</span>
+      <span class="meta" id="owner-meta"></span>
+      <span class="grow"></span>
+      <span class="letter-btns">
+        <button class="small" id="owner-preview" title="Preview the letter to the owner with the Form 6 (one PDF)">Review</button>
+        <button class="small" id="owner-pdf" title="Download the letter to the owner with the Form 6 (one PDF)">Download</button>
+      </span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>3. Publication</h2>
+    <div class="download">
+      <div><b>Publish to Daily Commercial News</b>
+        <div class="meta" id="dcn-meta">Download the Form 6 and attach it on the <a href="https://canada.constructconnect.com/dcn/submit-manual/form-6-ontario" target="_blank" rel="noopener">DCN Form 6 page &#8599;</a>.</div></div>
+      <span class="grow" style="flex:1"></span>
+      <span class="letter-btns">
+        <button class="primary" id="dcn-docx" title="The official Form 6 Word file, filled in">Download Form 6 (Word)</button>
+        <button id="dcn-pdf" title="The Form 6 as a PDF">Download Form 6 (PDF)</button>
+      </span>
+    </div>
+  </div></main>
+
+<dialog id="preview">
+  <div class="dlg-head">
+    <div><b id="pv-title">Preview</b></div>
+    <div class="dlg-actions" style="display:flex;gap:8px"><button type="button" id="pv-download">Download</button><button type="button" id="pv-close">Close</button></div>
+  </div>
+  <iframe id="pv-frame" title="Document preview"></iframe>
+</dialog>
+
+<script type="text/plain" id="docx-template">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</script>
+<script type="text/plain" id="letterhead-logo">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</script>
+<script>/* src/core/form6-fields.js */
+// Form 6 field schema – the single place that knows how each piece of information maps to
+//  - the ConstructConnect DCN web form (Gravity Form 30 input ids), and
+//  - the official Word template CA-6-E (2025/11) legacy fill-in fields (0-based, document order).
+// Everything else in the app works with the semantic `key`s.
+const Form6Fields = (() => {
+  const FIELDS = [
+    // key                  label                                                     web id         word  wordCheck
+    { key: 'owner',          label: 'Name of owner',                                    webId: 'input_30_31', word: 3 },
+    { key: 'contractor',     label: 'Name of contractor',                               webId: 'input_30_65', word: 4 },
+    { key: 'contractDate',   label: 'Date of the contract',                             webId: 'input_30_66', word: 5 },
+    { key: 'premises',       label: 'Description of the premises',                      webId: 'input_30_3',  word: 6 },
+    { key: 'lienPremises',   label: 'A. Identification of premises for preservation of liens', webId: 'input_30_67', word: 8,  wordCheck: 7 },
+    { key: 'lienOffice',     label: 'B. Office to which claim for lien must be given',  webId: 'input_30_68', word: 10, wordCheck: 9 },
+    { key: 'holdbackAmount', label: 'Amount of holdback',                               webId: 'input_30_11', word: 11 },
+    { key: 'paymentDate',    label: 'Intended payment date',                            webId: 'input_30_69', word: 12 },
+    { key: 'additionalInfo', label: 'Additional information about the holdback',        webId: 'input_30_70', word: 13 },
+    { key: 'noticeDate',     label: 'Date',                                             webId: 'input_30_13', word: 14 },
+    { key: 'poNumber',       label: 'Job/PO number',                                    webId: 'input_30_23' },
+    { key: 'firstName',      label: 'First name',                                       webId: 'input_30_52' },
+    { key: 'lastName',       label: 'Last name',                                        webId: 'input_30_53' },
+    { key: 'email',          label: 'Email',                                            webId: 'input_30_54' },
+    { key: 'company',        label: 'Company name',                                     webId: 'input_30_57' },
+    { key: 'companyType',    label: 'Company type',                                     webId: 'input_30_58' },
+    { key: 'specialInstructions', label: 'Special instructions',                        webId: 'input_30_49' }
+  ];
+  const byKey = Object.fromEntries(FIELDS.map(f => [f.key, f]));
+  const byWebId = Object.fromEntries(FIELDS.map(f => [f.webId, f]));
+
+  /** Semantic values -> { input_30_xx: value } for the ConstructConnect form / bookmark. */
+  function toWeb(values) {
+    const out = {};
+    Object.entries(values || {}).forEach(([k, v]) => { if (byKey[k] && v != null && String(v).trim() !== '') out[byKey[k].webId] = String(v); });
+    return out;
+  }
+  /** { input_30_xx: value } -> semantic values. */
+  function fromWeb(data) {
+    const out = {};
+    Object.entries(data || {}).forEach(([id, v]) => { if (byWebId[id]) out[byWebId[id].key] = v; });
+    return out;
+  }
+
+  const COMPANY_TYPES = ['Manufacturer', 'Subcontractor', 'General Contractor', 'Supplier/Distributor', 'Project Owner', 'Architect', 'Engineer', 'Other'];
+
+  return { FIELDS, byKey, toWeb, fromWeb, COMPANY_TYPES };
+})();
+</script>
+<script>/* src/core/format.js */
+// Date, money and HTML helpers shared by the pages and document builders.
+const Fmt = (() => {
+  const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+  /** 'YYYY-MM-DD' -> local Date at midnight. */
+  const parseISO = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, m - 1, d); };
+  /** Date -> 'YYYY-MM-DD' (local). */
+  const toISO = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  /** 'January 1, 2026' – the format the Form 6 web form and Word template use. */
+  const longDate = d => MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
+  /** 'Jan 1, 2026' – for tables. */
+  const shortDate = d => d.toLocaleDateString('en-CA', { year: 'numeric', month: 'short', day: 'numeric' });
+  const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  const today = () => { const t = new Date(); return new Date(t.getFullYear(), t.getMonth(), t.getDate()); };
+  const daysBetween = (a, b) => Math.round((b - a) / 86400000);
+
+  const money = n => '$' + Number(n || 0).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const parseMoney = s => Number(String(s).replace(/[^0-9.]/g, '')) || 0;
+
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const safeFileName = s => String(s).replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim();
+
+  /** UTF-8 string <-> URL-safe base64 (used to hand values to the bookmark in the link). */
+  const b64urlEncode = s => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+  /** Save bytes as a download. */
+  function download(bytes, name, type) {
+    const url = URL.createObjectURL(new Blob([bytes], { type }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: name });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+
+  return { MONTHS, parseISO, toISO, longDate, shortDate, addDays, today, daysBetween, money, parseMoney, esc, safeFileName, b64urlEncode, download };
+})();
+</script>
+<script>/* src/core/model.js */
+// Domain model for annual holdback releases (Ontario Construction Act, Form 6).
+//
+// Shapes (all plain objects so they can come from localStorage today and Procore later):
+//
+//   Profile  – the person submitting:   { firstName, lastName, email, company, companyType, specialInstructions }
+//   Project  – shared by its contracts:  { id, name, owner, premises, lienPremises, lienOffice, source, externalIds }
+//   Contract – one vendor commitment:    { id, projectId, contractor, poNumber, contractDate: 'YYYY-MM-DD',
+//                                          holdbackAmount: number, paymentDate: 'YYYY-MM-DD' | '', additionalInfo,
+//                                          procoreInvoices?: [{ periodEnd, totalRetainage, invoiceNumber, … }], holdbackOverride?,
+//                                          owner?, premises?, lienPremises?, lienOffice?   (optional per-contract overrides)
+//                                          source: 'local' | 'procore', externalIds: { procoreCommitmentId, ... } }
+//   Release  – app-side tracking per contract anniversary, keyed `${contractId}|${YYYY-MM-DD}`:
+//                                        { processedAt?: ISO string, releasedAt?: ISO string }
+//   Settings – { paymentDays: number, attachWord: boolean }
+const Form6Model = (() => {
+  const SOON_DAYS = 30;     // "Due soon" badge
+  const WINDOW_DAYS = 14;   // row highlight: anniversary within ±14 days
+  const PUBLISH_DAYS = 14;  // Form 6 is published no later than 14 days after the anniversary
+  const PUBLISH_START = '2027-01-01';   // the annual release rule applies from this date: earlier anniversaries are not released
+
+  /** Publication deadline for an anniversary: 14 days after it (never before PUBLISH_START + 14 days). */
+  const publishBy = iso => Fmt.addDays(Fmt.parseISO(iso < PUBLISH_START ? PUBLISH_START : iso), PUBLISH_DAYS);
+
+  const newId = prefix => prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+  /** The contract's anniversary in a given year (Feb 29 contracts fall on Feb 28). */
+  function anniversary(contractDate, year) {
+    const d = new Date(year, contractDate.getMonth(), contractDate.getDate());
+    if (d.getMonth() !== contractDate.getMonth()) d.setDate(0);
+    return d;
+  }
+
+  const releaseKey = (contractId, dueISO) => contractId + '|' + dueISO;
+
+  /**
+   * Which anniversary is "current" for a contract, and its status.
+   * The most recent anniversary that hasn't been released (publish/overdue/processing) wins; otherwise the next one.
+   * Anniversaries before PUBLISH_START are skipped: the rule starts then, so the first one that counts is on or after it.
+   *   upcoming → soon (within SOON_DAYS) → publish (anniversary day up to PUBLISH_DAYS after) → overdue (past that deadline)
+   *   processing / released once Form 6 was opened / marked released.
+   * `publishBy` is the deadline; `publishDaysLeft` is days until it (negative once overdue).
+   */
+  function cycle(contract, releases) {
+    const cd = Fmt.parseISO(contract.contractDate), t = Fmt.today();
+    const first = anniversary(cd, cd.getFullYear() + 1);
+    let due;
+    if (first > t) due = first;
+    else {
+      let last = anniversary(cd, t.getFullYear());
+      if (last > t) last = anniversary(cd, t.getFullYear() - 1);
+      const r = releases[releaseKey(contract.id, Fmt.toISO(last))];
+      due = r && r.releasedAt ? anniversary(cd, last.getFullYear() + 1) : last;
+    }
+    while (Fmt.toISO(due) < PUBLISH_START) due = anniversary(cd, due.getFullYear() + 1);
+    const dueISO = Fmt.toISO(due);
+    const release = releases[releaseKey(contract.id, dueISO)] || {};
+    const days = Fmt.daysBetween(t, due);
+    const deadline = publishBy(dueISO), publishDaysLeft = Fmt.daysBetween(t, deadline);
+    let status;
+    if (release.releasedAt) status = 'released';
+    else if (release.processedAt) status = 'processing';
+    else if (publishDaysLeft < 0) status = 'overdue';
+    else if (days <= 0) status = 'publish';
+    else if (days <= SOON_DAYS) status = 'soon';
+    else status = 'upcoming';
+    return { due, dueISO, key: releaseKey(contract.id, dueISO), days, status, release, publishBy: deadline, publishDaysLeft, inWindow: Math.abs(days) <= WINDOW_DAYS };
+  }
+
+  /**
+   * Holdback for one anniversary: what was held up to that date.
+   *   - typed-in contracts: contract.holdbackAmount
+   *   - Procore contracts: total retainage on the last approved invoice whose billing period ended on or before the
+   *     anniversary (earlier releases are already netted out); contract.holdbackOverride wins if someone set one.
+   * Returns { amount, source: 'manual' | 'override' | 'invoice' | 'none' | 'unknown', invoice? }.
+   */
+  function holdbackFor(contract, dueISO) {
+    if (contract.holdbackOverride != null && contract.holdbackOverride !== '') return { amount: Number(contract.holdbackOverride), source: 'override' };
+    if (!Array.isArray(contract.procoreInvoices)) return { amount: Number(contract.holdbackAmount) || 0, source: 'manual' };
+    let invoice = null;
+    for (const inv of contract.procoreInvoices) if (inv.periodEnd && inv.periodEnd <= dueISO) invoice = inv;
+    if (!invoice) return { amount: 0, source: 'none' };
+    if (invoice.totalRetainage == null) return { amount: 0, source: 'unknown', invoice };
+    return { amount: Math.round(Number(invoice.totalRetainage) * 100) / 100, source: 'invoice', invoice };
+  }
+
+  /**
+   * Holdback figures for the trade letter at one anniversary:
+   *   net      – eligible amount, same as holdbackFor (held up to the anniversary, after releases)
+   *   released – retainage released on approved invoices whose period ended on or before the anniversary (Procore only)
+   *   retained – net + released (everything ever withheld up to the anniversary)
+   */
+  function holdbackTotals(contract, dueISO) {
+    const h = holdbackFor(contract, dueISO);
+    let released = 0;
+    (contract.procoreInvoices || []).forEach(inv => {
+      if (inv.periodEnd && inv.periodEnd <= dueISO && inv.retainageReleased) released += Number(inv.retainageReleased) || 0;
+    });
+    released = Math.round(released * 100) / 100;
+    return { net: h.amount, released, retained: Math.round((h.amount + released) * 100) / 100, source: h.source };
+  }
+
+  /**
+   * Is retainage (holdback) set up on this contract? Procore has no on/off switch – only the default
+   * retainage_percent – so it counts as enabled when that is above 0 or any approved invoice actually held retainage.
+   *   { enabled: true | false | null (unknown, e.g. typed-in contracts), percent: number | null, held: boolean }
+   */
+  function retainage(contract) {
+    const pct = contract.retainagePercent == null || contract.retainagePercent === '' ? null : Number(contract.retainagePercent);
+    const held = (contract.procoreInvoices || []).some(i => Number(i.totalRetainage) > 0 || Number(i.retainageReleased) > 0);
+    if (contract.source !== 'procore' && pct == null) return { enabled: null, percent: null, held };
+    return { enabled: (pct || 0) > 0 || held, percent: pct, held };
+  }
+
+  /** The contract's anniversary that falls in a given month ('YYYY-MM'), or null if the contract is younger than that. */
+  function anniversaryInMonth(contract, ym) {
+    const cd = Fmt.parseISO(contract.contractDate);
+    const [y, m] = ym.split('-').map(Number);
+    if (cd.getMonth() !== m - 1 || y <= cd.getFullYear()) return null;
+    return Fmt.toISO(anniversary(cd, y));
+  }
+
+  /** The contract's first anniversary on or after the 1st of month 'YYYY-MM' (never the signing date itself). */
+  function anniversaryFrom(contract, ym) {
+    const cd = Fmt.parseISO(contract.contractDate);
+    const [y, m] = ym.split('-').map(Number);
+    const start = new Date(y, m - 1, 1);
+    let year = Math.max(y, cd.getFullYear() + 1);
+    let d = anniversary(cd, year);
+    if (d < start) d = anniversary(cd, year + 1);
+    return Fmt.toISO(d);
+  }
+
+  /** Intended payment date: the contract's own, else `paymentDays` after the anniversary. */
+  function paymentDate(contract, cyc, settings) {
+    if (contract.paymentDate) return Fmt.parseISO(contract.paymentDate);
+    return Fmt.addDays(cyc.due, Number(settings.paymentDays) || 0);
+  }
+
+  /**
+   * Everything Form 6 needs for one contract's anniversary, as semantic values (see Form6Fields).
+   * Uses the current anniversary (cycle) unless `dueISO` names one, e.g. the anniversary in a monthly package.
+   */
+  function formValues({ contract, project, profile, settings, releases, dueISO, noticeDate }) {
+    const cyc = dueISO ? { due: Fmt.parseISO(dueISO), dueISO } : cycle(contract, releases);
+    const p = project || {};
+    const pick = k => contract[k] || p[k] || '';
+    return Object.assign({}, profile, {
+      owner: pick('owner'),
+      premises: pick('premises'),
+      lienPremises: pick('lienPremises'),
+      lienOffice: pick('lienOffice'),
+      contractor: contract.contractor,
+      poNumber: contract.poNumber || '',
+      contractDate: Fmt.longDate(Fmt.parseISO(contract.contractDate)),
+      holdbackAmount: Fmt.money(holdbackFor(contract, cyc.dueISO).amount),
+      paymentDate: Fmt.longDate(paymentDate(contract, cyc, settings)),
+      additionalInfo: contract.additionalInfo || ('Annual release of holdback for the contract year ending ' + Fmt.longDate(cyc.due) + '.'),
+      noticeDate: Fmt.longDate(noticeDate || Fmt.today())
+    });
+  }
+
+  return { SOON_DAYS, WINDOW_DAYS, PUBLISH_DAYS, PUBLISH_START, publishBy, newId, anniversary, releaseKey, cycle, holdbackFor, holdbackTotals, retainage, anniversaryInMonth, anniversaryFrom, paymentDate, formValues };
+})();
+</script>
+<script>/* src/core/local-store.js */
+// LocalStore – keeps profile, projects, contracts, release tracking and settings in this browser's localStorage.
+//
+// Every method is async on purpose: pages talk to a "data source" through this interface, so a remote
+// source (a backend that syncs from Procore – see src/integrations/procore) can replace or sit alongside it
+// without changing the pages.
+//
+//   getProfile() / saveProfile(profile)
+//   listProjects() / saveProject(project) / getDefaultProject()
+//   listContracts() / saveContract(contract) / deleteContract(id)
+//   getReleases() / updateRelease(key, patch | null)
+//   getSettings() / saveSettings(settings)
+//   loadSampleData()
+const LocalStore = (() => {
+  const K = {
+    profile: 'form6:profile', projects: 'form6:projects', contracts: 'form6:contracts',
+    releases: 'form6:releases', settings: 'form6:settings', packages: 'form6:packages'
+  };
+  const DEFAULT_PROJECT_ID = 'default';
+  const DEFAULT_SETTINGS = { paymentDays: 60, attachWord: true };
+
+  const read = (key, fallback) => { try { const v = JSON.parse(localStorage.getItem(key)); return v == null ? fallback : v; } catch (e) { return fallback; } };
+  const write = (key, value) => localStorage.setItem(key, JSON.stringify(value));
+
+  // ---------- sample data (clearly marked TEST) ----------
+  function sampleData() {
+    const t = Fmt.today(), y = t.getFullYear();
+    // contract signed `years` ago, shifted by `days` – so anniversaries land around today
+    const signed = (days, years) => Fmt.toISO(Fmt.addDays(new Date(y - years, t.getMonth(), t.getDate()), days));
+    const c = (id, contractor, po, contractDate, holdbackAmount) => ({
+      id, projectId: DEFAULT_PROJECT_ID, contractor, poNumber: po, contractDate, holdbackAmount,
+      paymentDate: '', additionalInfo: '', source: 'local', externalIds: {}
+    });
+    const contracts = [
+      c('s1', 'TEST Sample Concrete Ltd.',     'TEST-PO-1001', signed(-12, 2), 184500),
+      c('s2', 'TEST Example Mechanical Inc.',  'TEST-PO-1002', signed(9, 1),   96250),
+      c('s3', 'TEST Demo Electrical Co.',      'TEST-PO-1003', signed(24, 1),  142000),
+      c('s4', 'TEST Placeholder Glazing Ltd.', 'TEST-PO-1004', signed(75, 1),  58300),
+      c('s5', 'TEST Mock Steel Erectors Inc.', 'TEST-PO-1005', signed(-5, 2),  221750)
+    ];
+    // s5's anniversary (5 days ago) was opened in Form 6 two days ago
+    const releases = { [Form6Model.releaseKey('s5', Fmt.toISO(Fmt.addDays(t, -5)))]: { processedAt: Fmt.addDays(t, -2).toISOString() } };
+    return { contracts, releases };
+  }
+
+  // ---------- one-time migration from the prototype's storage keys ----------
+  function migrate() {
+    if (localStorage.getItem(K.contracts) || localStorage.getItem(K.profile)) return;
+    const oldDefaults = read('form6-prefill-defaults', null);
+    const oldContracts = read('form6-contracts', null);
+    if (oldDefaults) {
+      const v = Form6Fields.fromWeb(oldDefaults);
+      write(K.profile, pickProfile(v));
+      write(K.projects, [{ id: DEFAULT_PROJECT_ID, name: 'Default project', owner: v.owner || '', premises: v.premises || '',
+                           lienPremises: v.lienPremises || '', lienOffice: v.lienOffice || '', source: 'local', externalIds: {} }]);
+    }
+    if (Array.isArray(oldContracts)) {
+      const releases = {};
+      write(K.contracts, oldContracts.map(o => {
+        Object.entries(o.releases || {}).forEach(([due, r]) => { releases[Form6Model.releaseKey(o.id, due)] = r; });
+        return { id: o.id, projectId: DEFAULT_PROJECT_ID, contractor: o.vendor, poNumber: o.po || '', contractDate: o.date,
+                 holdbackAmount: o.amount, paymentDate: o.pay || '', additionalInfo: o.info || '',
+                 owner: o.owner || '', premises: o.premises || '', lienPremises: o.a || '', lienOffice: o.b || '',
+                 source: 'local', externalIds: {} };
+      }));
+      write(K.releases, releases);
+    }
+    const settings = Object.assign({}, DEFAULT_SETTINGS);
+    if (localStorage.getItem('form6-pay-days')) settings.paymentDays = Number(localStorage.getItem('form6-pay-days')) || 60;
+    if (localStorage.getItem('form6-attach-docx')) settings.attachWord = localStorage.getItem('form6-attach-docx') !== 'off';
+    write(K.settings, settings);
+    ['form6-prefill-defaults', 'form6-contracts', 'form6-pay-days', 'form6-attach-docx'].forEach(k => localStorage.removeItem(k));
+  }
+
+  const PROFILE_KEYS = ['firstName', 'lastName', 'jobTitle', 'email', 'company', 'companyType', 'specialInstructions'];
+  const pickProfile = v => Object.fromEntries(PROFILE_KEYS.filter(k => v[k]).map(k => [k, v[k]]));
+
+  function ensureSeeded() {
+    migrate();
+    if (!localStorage.getItem(K.projects)) write(K.projects, [{ id: DEFAULT_PROJECT_ID, name: 'Default project', owner: '', premises: '', lienPremises: '', lienOffice: '', source: 'local', externalIds: {} }]);
+    if (!localStorage.getItem(K.contracts)) { const s = sampleData(); write(K.contracts, s.contracts); write(K.releases, s.releases); }
+    if (!localStorage.getItem(K.settings)) write(K.settings, DEFAULT_SETTINGS);
+  }
+  ensureSeeded();
+
+  return {
+    DEFAULT_PROJECT_ID, PROFILE_KEYS, KEYS: K,
+
+    async getProfile() { return read(K.profile, {}); },
+    async saveProfile(profile) { write(K.profile, pickProfile(profile)); },
+
+    async listProjects() { return read(K.projects, []); },
+    async getDefaultProject() { return (await this.listProjects()).find(p => p.id === DEFAULT_PROJECT_ID) || { id: DEFAULT_PROJECT_ID }; },
+    async saveProject(project) {
+      const list = read(K.projects, []);
+      const i = list.findIndex(p => p.id === project.id);
+      if (i >= 0) list[i] = Object.assign({}, list[i], project); else list.push(Object.assign({ source: 'local', externalIds: {} }, project));
+      write(K.projects, list);
+    },
+    /** Every project with its owner and lien details (Setup page). */
+    async listCompanyProjects() { const list = await this.listProjects(); return list.length ? list : [await this.getDefaultProject()]; },
+    async saveCompanyProject(project) { return this.saveProject(project); },
+
+    async listContracts() { return read(K.contracts, []); },
+    async saveContract(contract) {
+      const list = read(K.contracts, []);
+      if (!contract.id) contract = Object.assign({ id: Form6Model.newId('c'), projectId: DEFAULT_PROJECT_ID, source: 'local', externalIds: {} }, contract);
+      const i = list.findIndex(c => c.id === contract.id);
+      if (i >= 0) list[i] = Object.assign({}, list[i], contract); else list.push(contract);
+      write(K.contracts, list);
+      return contract;
+    },
+    async deleteContract(id) { write(K.contracts, read(K.contracts, []).filter(c => c.id !== id)); },
+
+    async getReleases() { return read(K.releases, {}); },
+    /** Merge `patch` into a release record, or remove it with `null`. Fields set to undefined are deleted. */
+    async updateRelease(key, patch) {
+      const all = read(K.releases, {});
+      if (patch === null) delete all[key];
+      else {
+        const r = Object.assign({}, all[key], patch);
+        Object.keys(r).forEach(k => r[k] === undefined && delete r[k]);
+        if (Object.keys(r).length) all[key] = r; else delete all[key];
+      }
+      write(K.releases, all);
+    },
+
+    async getSettings() { return Object.assign({}, DEFAULT_SETTINGS, read(K.settings, {})); },
+    async saveSettings(settings) { write(K.settings, Object.assign({}, await this.getSettings(), settings)); },
+
+    async loadSampleData() { const s = sampleData(); write(K.contracts, s.contracts); write(K.releases, s.releases); },
+
+    // ---------- monthly release packages (same shape as the server's; see server/db.js) ----------
+    async listPackages() {
+      return Object.values(read(K.packages, {})).map(p => this._view(p))
+        .sort((a, b) => b.month.localeCompare(a.month) || a.projectName.localeCompare(b.projectName));
+    },
+    async savePackage({ month, contractIds, items, projectId = DEFAULT_PROJECT_ID }) {
+      const all = read(K.packages, {}), now = new Date().toISOString();
+      const project = (read(K.projects, []).find(p => p.id === projectId) || {});
+      let p = Object.values(all).find(x => x.projectId === projectId && (x.kind || 'monthly') === 'monthly' && x.month === month);
+      if (p) { Object.assign(p, { contractIds, projectName: project.name || 'Project', updatedAt: now }); if (items) p.items = items; this._event(p, `Contracts updated (${contractIds.length})`); }
+      else {
+        const id = Form6Model.newId('pk');
+        p = all[id] = { id, kind: 'monthly', projectId, projectName: project.name || 'Project', month, contractIds, items: items || [], createdAt: now, createdBy: 'You', updatedAt: now, events: [] };
+        this._event(p, `Created with ${contractIds.length} contract${contractIds.length === 1 ? '' : 's'}`);
+      }
+      write(K.packages, all);
+      return this._view(p);
+    },
+    async getPackage(id) { const p = read(K.packages, {})[id]; if (!p) { const e = new Error('Package not found.'); e.status = 404; throw e; } return this._view(p); },
+    async updatePackage(id, patch) {
+      const all = read(K.packages, {}), p = all[id], now = new Date().toISOString();
+      if (!p) { const e = new Error('Package not found.'); e.status = 404; throw e; }
+      if (Array.isArray(patch.contractIds)) { p.contractIds = patch.contractIds; this._event(p, `Contracts updated (${patch.contractIds.length})`); }
+      if (Array.isArray(patch.items)) p.items = patch.items;
+      if (patch.downloaded) { p.downloadedAt = now; p.downloadedBy = 'You'; this._event(p, 'Package downloaded'); }
+      if (patch.status === 'closed' && !p.closedAt) { p.closedAt = now; p.closedBy = 'You'; this._event(p, 'Closed'); }
+      else if (patch.status === 'open' && p.closedAt) { delete p.closedAt; delete p.closedBy; this._event(p, 'Reopened'); }
+      if (patch.event) this._event(p, patch.event);
+      p.updatedAt = now;
+      write(K.packages, all);
+      return this._view(p);
+    },
+    async deletePackage(id) { const all = read(K.packages, {}); delete all[id]; write(K.packages, all); },
+    async openPackageProject() {},
+    _event(p, what) { (p.events ||= []).push({ at: new Date().toISOString(), by: 'You', what }); p.events = p.events.slice(-50); },
+    _view(p) {
+      const all = read(K.releases, {}), releases = {};
+      (p.items || []).forEach(i => { const k = Form6Model.releaseKey(i.contractId, i.dueISO); if (all[k]) releases[k] = all[k]; });
+      return Object.assign({}, p, { projectAppId: p.projectId, releases });
+    },
+
+    /** Call `fn` when another tab changes the stored data. */
+    onChange(fn) { window.addEventListener('storage', e => { if (e.key && e.key.startsWith('form6:')) fn(e.key); }); }
+  };
+})();
+</script>
+<script>/* src/core/remote-store.js */
+// RemoteStore – the LocalStore interface backed by this app's server (server/app.js), which syncs from Procore.
+// Used when the pages are served by the server and Procore is configured; see DataSource.pick().
+//
+// Differences from LocalStore:
+//   - projects and contracts come from Procore for the project chosen on the Setup page;
+//   - contracts can't be added or deleted here, only given overrides (payment date, info, lien details, holdback);
+//   - release tracking is shared by everyone in the Procore company.
+const RemoteStore = (() => {
+  async function api(method, path, body) {
+    const res = await fetch(path, {
+      method, credentials: 'same-origin',
+      headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401) { location.href = '/?returnTo=' + encodeURIComponent(location.pathname + location.search); throw new Error(data.error || 'Signed out'); }
+    if (!res.ok) { const e = new Error(data.error || 'Request failed (' + res.status + ')'); e.status = res.status; throw e; }
+    return data;
+  }
+
+  let contractsCache = null;   // { syncedAt, contracts }
+  const listeners = [];
+  const changed = () => listeners.forEach(fn => fn());
+
+  return {
+    remote: true,
+    api,
+
+    session: () => api('GET', '/api/session'),
+    listCompanies: () => api('GET', '/api/companies'),
+    listProcoreProjects: (companyId, fresh) => api('GET', '/api/projects?companyId=' + encodeURIComponent(companyId) + (fresh ? '&fresh=1' : '')),
+    async select(companyId, projectId) { contractsCache = null; return api('PUT', '/api/selection', { companyId, projectId }); },
+    async signOut() { await api('POST', '/auth/logout', {}); location.href = '/?signedOut=1'; },
+
+    async getProfile() { return api('GET', '/api/profile'); },
+    async saveProfile(profile) { await api('PUT', '/api/profile', profile); },
+
+    async getDefaultProject() { return api('GET', '/api/project'); },
+    async listProjects() { try { return [await this.getDefaultProject()]; } catch (e) { if (e.status === 409) return []; throw e; } },
+    async saveProject(project) { await api('PUT', '/api/project', project); },
+    /** Every project in the selected company with its owner and lien details (Setup page). */
+    listCompanyProjects: () => api('GET', '/api/company-projects'),
+    saveCompanyProject: project => api('PUT', '/api/company-projects/' + encodeURIComponent(project.id), project),
+
+    async listContracts() {
+      try { contractsCache = await api('GET', '/api/contracts'); }
+      catch (e) { if (e.status === 409) return []; throw e; }
+      return contractsCache.contracts;
+    },
+    lastSyncedAt: () => contractsCache && contractsCache.syncedAt,
+    async syncNow() { contractsCache = await api('POST', '/api/sync', {}); changed(); return contractsCache; },
+    async saveContract(contract) {
+      if (!contract.id) throw new Error('Contracts come from Procore – add them there.');
+      const keys = ['paymentDate', 'additionalInfo', 'owner', 'premises', 'lienPremises', 'lienOffice', 'holdbackOverride', 'tradeContact'];
+      await api('PUT', '/api/contracts/' + encodeURIComponent(contract.id), Object.fromEntries(keys.filter(k => k in contract).map(k => [k, contract[k]])));
+      return contract;
+    },
+    async deleteContract() { throw new Error('Contracts come from Procore and can\'t be deleted here.'); },
+
+    async getReleases() { try { return await api('GET', '/api/releases'); } catch (e) { if (e.status === 409) return {}; throw e; } },
+    async updateRelease(key, patch) {
+      // undefined fields mean "remove" – send them as null so they survive JSON.
+      const p = patch === null ? null : Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v === undefined ? null : v]));
+      await api('PATCH', '/api/releases', { key, patch: p });
+    },
+
+    async getSettings() { return api('GET', '/api/settings'); },
+    async saveSettings(settings) { await api('PUT', '/api/settings', settings); },
+
+    async loadSampleData() { throw new Error('Sample data is only available in local mode.'); },
+
+    // ---------- monthly release packages (saved in the server's data file, shared within the Procore company) ----------
+    async listPackages() { try { return await api('GET', '/api/packages'); } catch (e) { if (e.status === 409) return []; throw e; } },
+    /** Save the package for the selected project and month (updates it if one exists). */
+    savePackage: ({ month, contractIds, items }) => api('POST', '/api/packages', { month, contractIds, items }),
+    getPackage: id => api('GET', '/api/packages/' + encodeURIComponent(id)),
+    updatePackage: (id, patch) => api('PATCH', '/api/packages/' + encodeURIComponent(id), patch),
+    deletePackage: id => api('DELETE', '/api/packages/' + encodeURIComponent(id), {}),
+    /** Make the package's project the selected one, so its contracts load. */
+    async openPackageProject(pkg) {
+      const s = await api('GET', '/api/session');
+      if (s.projectId !== pkg.projectId) { await this.select(s.companyId, pkg.projectId); }
+    },
+
+    /** Link to the contract (commitment) in Procore's web app, or null. */
+    procoreLink(c) {
+      const web = this.sessionInfo && this.sessionInfo.procoreWebUrl;
+      const id = c.externalIds && c.externalIds.procoreCommitmentId;
+      const pid = String(c.projectId || '').replace('procore-project-', '');
+      if (!web || !id || !/^\d+$/.test(pid)) return null;
+      // Older synced contracts have no type yet: POs are numbered "PO-…" in Procore by default.
+      const po = c.commitmentType ? c.commitmentType === 'PurchaseOrderContract' : /^PO\b/i.test(c.poNumber || '');
+      return `${web}/${pid}/project/commitments/${po ? 'purchase_order_contracts' : 'work_order_contracts'}/${encodeURIComponent(id)}`;
+    },
+
+    /** Link to the contract's Invoices tab in Procore (where its holdback is), or null. */
+    procoreInvoicesLink(c) {
+      const s = this.sessionInfo || {};
+      const id = c.externalIds && c.externalIds.procoreCommitmentId;
+      const pid = String(c.projectId || '').replace('procore-project-', '');
+      if (!s.procoreWebUrl || !s.companyId || !id || !/^\d+$/.test(pid)) return null;
+      const po = c.commitmentType ? c.commitmentType === 'PurchaseOrderContract' : /^PO\b/i.test(c.poNumber || '');
+      return `${s.procoreWebUrl}/webclients/host/companies/${encodeURIComponent(s.companyId)}/projects/${pid}/tools/contracts/commitments/` +
+        `${po ? 'purchase_order_contracts' : 'work_order_contracts'}/${encodeURIComponent(id)}/invoices`;
+    },
+
+    /** Re-load when another tab or person may have changed things: on focus, and after a sync. */
+    onChange(fn) { listeners.push(fn); window.addEventListener('focus', fn); }
+  };
+})();
+
+// The Procore company and project passed in the URL when the app runs embedded in Procore:
+//   ?companyid={{procore.company.id}}&projectid={{procore.project.id}}
+// Names are matched in any case, with or without "_" ("comapyid" is accepted too). Values that aren't ids – e.g. an
+// empty project id when the app is opened at company level – are ignored.
+const ProcoreContext = {
+  fromUrl(search = location.search) {
+    const params = [...new URLSearchParams(search)].map(([k, v]) => [k.toLowerCase().replace(/_/g, ''), v]);
+    const get = names => {
+      const hit = params.find(([k, v]) => names.includes(k) && /^\d+$/.test(v.trim()));
+      return hit ? Number(hit[1].trim()) : null;
+    };
+    return { companyId: get(['companyid', 'comapyid']), projectId: get(['projectid']) };
+  },
+
+  /** Make the URL's company/project the signed-in user's selection, if it isn't already. */
+  async apply(session) {
+    const { companyId, projectId } = this.fromUrl();
+    if (!companyId) return;
+    // Company-level launch (no project): keep the current project if it is in the same company.
+    const wantProject = projectId || (companyId === session.companyId ? session.projectId : null);
+    if (companyId === session.companyId && wantProject === session.projectId) return;
+    try {
+      await RemoteStore.select(companyId, wantProject);
+      // Permission can differ by company (it follows the person's company permission template there).
+      const fresh = await fetch('/api/session', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).catch(() => null);
+      Object.assign(session, fresh || { companyId, projectId: wantProject });
+    } catch (e) {
+      RemoteStore.contextError = 'Could not open the Procore ' + (projectId ? 'project' : 'company') + ' this page was opened from: ' + e.message;
+    }
+  }
+};
+
+// Chooses the data source: the server (Procore) when these pages are served by it with Procore configured,
+// otherwise this browser's localStorage (pages opened straight from disk, or no Procore credentials yet).
+const DataSource = {
+  async pick() {
+    if (!/^https?:$/.test(location.protocol)) return LocalStore;
+    let session;
+    try { const r = await fetch('/api/session', { credentials: 'same-origin' }); if (!r.ok) return LocalStore; session = await r.json(); }
+    catch (e) { return LocalStore; }
+    if (!session.procore) return LocalStore;
+    if (!session.signedIn) { location.href = '/?returnTo=' + encodeURIComponent(location.pathname + location.search); return new Promise(() => {}); }
+    await ProcoreContext.apply(session);
+    RemoteStore.sessionInfo = session;
+    if (session.role === 'none') { DataSource.showNoAccess(session); return new Promise(() => {}); }
+    return RemoteStore;
+  },
+
+  /** People whose permission is "No access" (set on the Admin page) see only this, with a way to sign out. */
+  showNoAccess(session) {
+    const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const who = session.user ? session.user.name || session.user.login : '';
+    document.title = 'Annual Holdback Release – No access';
+    document.body.innerHTML = `<main style="min-height:100vh;max-width:420px;margin:0 auto;padding:24px 16px;box-sizing:border-box;display:flex;
+        flex-direction:column;justify-content:center;align-items:center;text-align:center">
+      <h1 style="font-size:22px;margin:0 0 8px">No access</h1>
+      <p style="margin:0 0 20px;color:var(--muted,#5f6b7a);font-size:14.5px">${esc(session.noAccessMessage || 'You don\'t have access to Annual Holdback Release. Ask an app admin for access.')}</p>
+      ${who ? `<p style="margin:0 0 16px;font-size:13px;color:var(--muted,#5f6b7a)">Signed in as ${esc(who)}</p>` : ''}
+      <button type="button" class="btn" id="no-access-signout">Sign out</button>
+    </main>`;
+    document.getElementById('no-access-signout').addEventListener('click', () => RemoteStore.signOut());
+  }
+};
+</script>
+<script>/* src/core/banner.js */
+// AppBanner – the top banner on every app page: logo, page links, and (with Procore) who is signed in + Sign out.
+// The markup is in each page (so it shows at once); this fills in the logo, the user and the sign-out button,
+// adds the Admin link for admins and a "View only" tag for people without edit access.
+//   AppBanner.init(store)   store: LocalStore or RemoteStore (see remote-store.js)
+//   AppBanner.canEdit(store) – may this person change packages and release tracking? (always true in local mode)
+const AppBanner = {
+  canEdit: store => !(store && store.remote) || !!(store.sessionInfo && store.sessionInfo.canEdit),
+
+  init(store) {
+    const $ = id => document.getElementById(id);
+    const logo = $('letterhead-logo'), img = document.querySelector('.app-banner .brand-logo');
+    if (logo && img) img.src = 'data:image/png;base64,' + logo.textContent.trim();
+
+    // The company/project in the URL (from Procore) couldn't be selected – say so under the banner.
+    const banner = document.querySelector('.app-banner');
+    if (store && store.contextError && banner && !$('context-error')) {
+      const div = document.createElement('div');
+      div.id = 'context-error'; div.className = 'notice'; div.setAttribute('role', 'alert');
+      div.style.cssText = 'max-width:1440px;margin:12px auto 0;box-sizing:border-box';
+      div.textContent = store.contextError;
+      banner.after(div);
+    }
+
+    const session = store && store.remote && store.sessionInfo;
+    const user = session && session.user;
+    const nav = document.querySelector('.app-banner .app-nav');
+    if (nav && session && session.isAdmin && !nav.querySelector('a[href="admin.html"]')) {
+      const a = document.createElement('a');
+      a.href = 'admin.html'; a.textContent = 'Admin';
+      if (/\/admin\.html$/.test(location.pathname)) a.className = 'on';
+      nav.appendChild(a);
+    }
+    this.showProject(store);
+    const box = $('app-user');
+    if (!box) return;
+    if (!user) { box.hidden = true; return; }
+    const name = (user.name || user.login || '').trim();
+    $('app-user-name').textContent = name;
+    $('app-user-name').title = user.login || '';
+    if (!session.canEdit && !box.querySelector('.role-tag')) {
+      const tag = document.createElement('span');
+      tag.className = 'role-tag'; tag.textContent = 'View only';
+      tag.title = 'You can see packages and download documents. Ask an admin for edit access.';
+      box.insertBefore(tag, $('app-signout'));
+    }
+    $('app-avatar').textContent = name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';
+    $('app-signout').addEventListener('click', () => store.signOut());
+    box.hidden = false;
+  },
+
+  /** The selected project's name next to the app name (Procore only). Call again after the project changes. */
+  async showProject(store) {
+    const brand = document.querySelector('.app-banner .brand');
+    if (!brand || !store || !store.remote) return;
+    let el = document.querySelector('.app-banner .app-project');
+    if (!el) {
+      el = document.createElement('span');
+      el.className = 'app-project'; el.hidden = true;
+      brand.after(el);
+    }
+    let name = '';
+    try { name = (await store.getDefaultProject()).name || ''; } catch (e) { /* no project chosen yet */ }
+    el.textContent = name;
+    el.title = name ? 'Project: ' + name : '';
+    el.hidden = !name;
+  }
+};
+</script>
+<script>/* src/core/form-bridge.js */
+// Form6Bridge – opens the ConstructConnect Form 6 page and talks to the "Prefill Form 6" bookmark running there.
+//
+// How the pieces connect (a browser page can't script another site, so the bookmark does the filling):
+//   1. open(values)     -> new tab at the form URL with the values in the link (#form6once=… or #form6defaults=…)
+//   2. the user clicks the bookmark on that tab; it fills the form and posts {type:'form6-prefill-ran', version}
+//   3. we reply 'form6-prefill-want-data'; it sends back the exact values it used ('form6-prefill-data')
+//   4. we build the filled Word file and send it ('form6-prefill-docx'); the bookmark attaches it to the upload box
+// Messages are only exchanged with https://canada.constructconnect.com, and only with a tab this page opened.
+const Form6Bridge = (() => {
+  const SITE = 'https://canada.constructconnect.com';
+  const FORM_URL = SITE + '/dcn/submit-manual/form-6-ontario';
+  const BOOKMARK_STATE_KEY = 'form6-bookmark-state';   // { version, confirmed } – shared with the Setup page
+  const DOCX_NAME = 'Form 6 - Notice of Annual Release of Holdback.docx';
+
+  /** Link that hands semantic `values` to the bookmark. remember=true makes the bookmark keep them as its defaults. */
+  function formLink(values, { remember = false } = {}) {
+    return FORM_URL + '#' + (remember ? 'form6defaults=' : 'form6once=') + Fmt.b64urlEncode(JSON.stringify(Form6Fields.toWeb(values)));
+  }
+
+  /** Open Form 6 in a new tab that can message back to this page. Returns the tab, or null if blocked. */
+  function open(values, opts) { return window.open(formLink(values, opts), '_blank'); }
+
+  /**
+   * Answer the bookmark.
+   *   wantWord()        -> boolean   attach the Word file?
+   *   buildWord(values) -> Promise<ArrayBuffer>
+   *   onRan(version)    -> called whenever the bookmark reports in
+   *   onAttached(values)/onError(err)
+   */
+  function listen({ wantWord, buildWord, onRan, onAttached, onError }) {
+    window.addEventListener('message', async e => {
+      if (e.origin !== SITE || !e.data || typeof e.data.version !== 'number') return;
+      if (e.data.type === 'form6-prefill-ran') {
+        localStorage.setItem(BOOKMARK_STATE_KEY, JSON.stringify({ version: e.data.version, confirmed: true }));
+        if (onRan) onRan(e.data.version);
+        if (wantWord()) e.source.postMessage({ type: 'form6-prefill-want-data' }, SITE);
+      } else if (e.data.type === 'form6-prefill-data' && wantWord()) {
+        try {
+          const values = Form6Fields.fromWeb(e.data.data);
+          const bytes = await buildWord(values);
+          e.source.postMessage({ type: 'form6-prefill-docx', name: DOCX_NAME, bytes }, SITE, [bytes]);
+          if (onAttached) onAttached(values);
+        } catch (err) { if (onError) onError(err); else console.error(err); }
+      }
+    });
+  }
+
+  const bookmarkState = () => { try { return JSON.parse(localStorage.getItem(BOOKMARK_STATE_KEY)); } catch (e) { return null; } };
+  const setBookmarkState = s => localStorage.setItem(BOOKMARK_STATE_KEY, JSON.stringify(s));
+
+  return { SITE, FORM_URL, DOCX_NAME, BOOKMARK_STATE_KEY, formLink, open, listen, bookmarkState, setBookmarkState };
+})();
+</script>
+<script>/* src/documents/form6-docx.js */
+// Form6Docx – fills the official Form 6 Word template (CA-6-E 2025/11, legacy fill-in fields) and returns
+// the new .docx as an ArrayBuffer. Pure browser code: no libraries (uses the built-in deflate streams).
+//   Form6Docx.build(templateBytes: Uint8Array, values: semantic values – see Form6Fields) -> Promise<ArrayBuffer>
+const Form6Docx = (() => {
+  const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+
+  // Word field index -> value or checkbox state, built from the schema in Form6Fields.
+  // Fields 0-2 are blank boxes at the top of the template and stay empty.
+  const FIELD_MAP = {};
+  Form6Fields.FIELDS.forEach(f => {
+    if (f.word != null) FIELD_MAP[f.word] = v => f.key === 'holdbackAmount'
+      ? String(v[f.key] || '').replace(/^\s*\$\s*/, '')   // the template already prints "$"
+      : v[f.key];
+    if (f.wordCheck != null) FIELD_MAP[f.wordCheck] = v => !!String(v[f.key] || '').trim();
+  });
+
+  // ---------- tiny ZIP reader/writer ----------
+  const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = bytes => { let c = 0xFFFFFFFF; for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  const pipe = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+
+  function readZip(buf) {
+    const u8 = new Uint8Array(buf), dv = new DataView(buf);
+    let eocd = u8.length - 22;
+    while (eocd >= 0 && dv.getUint32(eocd, true) !== 0x06054b50) eocd--;
+    if (eocd < 0) throw new Error('Template is not a valid .docx');
+    const count = dv.getUint16(eocd + 10, true);
+    let p = dv.getUint32(eocd + 16, true);
+    const entries = [];
+    for (let i = 0; i < count; i++) {
+      const method = dv.getUint16(p + 10, true), crc = dv.getUint32(p + 16, true);
+      const csize = dv.getUint32(p + 20, true), usize = dv.getUint32(p + 24, true);
+      const nlen = dv.getUint16(p + 28, true), xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
+      const local = dv.getUint32(p + 42, true);
+      const nameBytes = u8.slice(p + 46, p + 46 + nlen);
+      const dataStart = local + 30 + dv.getUint16(local + 26, true) + dv.getUint16(local + 28, true);
+      entries.push({ nameBytes, name: new TextDecoder().decode(nameBytes), method, crc, csize, usize, data: u8.slice(dataStart, dataStart + csize) });
+      p += 46 + nlen + xlen + clen;
+    }
+    return entries;
+  }
+
+  function writeZip(entries) {
+    const chunks = [], central = [];
+    let offset = 0;
+    for (const e of entries) {
+      const h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, e.method, true);
+      h.setUint32(14, e.crc, true); h.setUint32(18, e.csize, true); h.setUint32(22, e.usize, true); h.setUint16(26, e.nameBytes.length, true);
+      chunks.push(new Uint8Array(h.buffer), e.nameBytes, e.data);
+      const c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, e.method, true);
+      c.setUint32(16, e.crc, true); c.setUint32(20, e.csize, true); c.setUint32(24, e.usize, true); c.setUint16(28, e.nameBytes.length, true);
+      c.setUint32(42, offset, true);
+      central.push(new Uint8Array(c.buffer), e.nameBytes);
+      offset += 30 + e.nameBytes.length + e.data.length;
+    }
+    const cdSize = central.reduce((s, b) => s + b.length, 0);
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true);
+    end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+    return new Blob([...chunks, ...central, new Uint8Array(end.buffer)]).arrayBuffer();
+  }
+
+  // ---------- fill the fields ----------
+  function setText(beginRun, value) {
+    const runs = [];
+    let r = beginRun.nextSibling, inResult = false, endRun = null;
+    for (; r; r = r.nextSibling) {
+      if (r.nodeType !== 1) continue;
+      const fc = r.getElementsByTagNameNS(W, 'fldChar')[0];
+      const type = fc && fc.getAttributeNS(W, 'fldCharType');
+      if (type === 'separate') { inResult = true; continue; }
+      if (type === 'end') { endRun = r; break; }
+      if (inResult) runs.push(r);
+    }
+    if (!endRun) return;
+    const doc = beginRun.ownerDocument;
+    const rPr = runs[0] && runs[0].getElementsByTagNameNS(W, 'rPr')[0];
+    runs.forEach(x => x.remove());
+    const run = doc.createElementNS(W, 'w:r');
+    if (rPr) run.appendChild(rPr.cloneNode(true));
+    String(value).split(/\r?\n/).forEach((line, i) => {
+      if (i) run.appendChild(doc.createElementNS(W, 'w:br'));
+      const t = doc.createElementNS(W, 'w:t');
+      t.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
+      t.textContent = line;
+      run.appendChild(t);
+    });
+    endRun.parentNode.insertBefore(run, endRun);
+  }
+
+  function setCheck(ffData, on) {
+    const cb = ffData.getElementsByTagNameNS(W, 'checkBox')[0];
+    if (!cb) return;
+    [...cb.getElementsByTagNameNS(W, 'checked')].forEach(x => x.remove());
+    if (on) cb.appendChild(ffData.ownerDocument.createElementNS(W, 'w:checked'));
+  }
+
+  async function build(templateBytes, data) {
+    const entries = readZip(templateBytes.buffer ? templateBytes.buffer.slice(0) : templateBytes);
+    const docEntry = entries.find(e => e.name === 'word/document.xml');
+    const xmlBytes = docEntry.method === 8 ? await pipe(docEntry.data, new DecompressionStream('deflate-raw')) : docEntry.data;
+    const xml = new TextDecoder().decode(xmlBytes);
+    const doc = new DOMParser().parseFromString(xml, 'application/xml');
+    if (doc.getElementsByTagName('parsererror').length) throw new Error('Could not read the Word template');
+
+    const ffList = [...doc.getElementsByTagNameNS(W, 'ffData')];
+    ffList.forEach((ff, i) => {
+      const get = FIELD_MAP[i];
+      if (!get) return;
+      const value = get(data);
+      if (typeof value === 'boolean') setCheck(ff, value);
+      else if (value != null && String(value).trim() !== '') setText(ff.parentNode.parentNode, value);
+    });
+
+    let out = new XMLSerializer().serializeToString(doc);
+    if (!out.startsWith('<?xml')) out = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n' + out;
+    const outBytes = new TextEncoder().encode(out);
+    docEntry.data = await pipe(outBytes, new CompressionStream('deflate-raw'));
+    docEntry.method = 8; docEntry.crc = crc32(outBytes); docEntry.usize = outBytes.length; docEntry.csize = docEntry.data.length;
+    return writeZip(entries);
+  }
+
+  return { build };
+})();
+</script>
+<script>/* src/documents/form6-pdf.js */
+// Form6Pdf – draws a filled Form 6 (CA-6-E 2025/11 layout, matching the Word template) as a one-page PDF,
+// entirely in the browser, using the PDF standard Helvetica fonts (no font files or libraries).
+//   Form6Pdf.build(values: semantic values – see Form6Fields) -> ArrayBuffer
+const Form6Pdf = (() => {
+  const PAGE_W = 612, PAGE_H = 792, L = 54, R = 558;      // US Letter, 0.75in margins
+  const BLUE = '0.1 0.1 0.95', RED = '0.9 0 0', BLACK = '0 0 0';
+  const FONTS = { reg: ['F1', 'Helvetica', '{s}px Arial'], bold: ['F2', 'Helvetica-Bold', 'bold {s}px Arial'],
+                  ital: ['F3', 'Helvetica-Oblique', 'italic {s}px Arial'] };
+
+  // Arial has the same character widths as Helvetica, so the browser can measure for us.
+  const ctx = document.createElement('canvas').getContext('2d');
+  const width = (text, font, size) => { ctx.font = FONTS[font][2].replace('{s}', size); return ctx.measureText(text).width; };
+
+  function wrap(text, font, size, maxW) {
+    const out = [];
+    String(text || '').split(/\r?\n/).forEach(para => {
+      let line = '';
+      para.split(/\s+/).filter(Boolean).forEach(word => {
+        const test = line ? line + ' ' + word : word;
+        if (width(test, font, size) <= maxW || !line) line = test;
+        else { out.push(line); line = word; }
+      });
+      out.push(line);
+    });
+    return out;
+  }
+
+  // PDF standard fonts use WinAnsi (Windows-1252) encoding.
+  const CP1252 = { 0x20AC:0x80, 0x201A:0x82, 0x0192:0x83, 0x201E:0x84, 0x2026:0x85, 0x2020:0x86, 0x2021:0x87, 0x02C6:0x88, 0x2030:0x89,
+    0x0160:0x8A, 0x2039:0x8B, 0x0152:0x8C, 0x017D:0x8E, 0x2018:0x91, 0x2019:0x92, 0x201C:0x93, 0x201D:0x94, 0x2022:0x95, 0x2013:0x96,
+    0x2014:0x97, 0x02DC:0x98, 0x2122:0x99, 0x0161:0x9A, 0x203A:0x9B, 0x0153:0x9C, 0x017E:0x9E, 0x0178:0x9F };
+  function pdfString(s) {
+    let out = '(';
+    for (const ch of String(s)) {
+      let c = ch.codePointAt(0);
+      if (CP1252[c]) c = CP1252[c];
+      else if (c > 255 || (c >= 0x80 && c < 0xA0)) c = 0x3F; // '?'
+      if (c === 0x28 || c === 0x29 || c === 0x5C) out += '\\' + String.fromCharCode(c);
+      else if (c < 0x20 || c > 0x7E) out += '\\' + c.toString(8).padStart(3, '0');
+      else out += String.fromCharCode(c);
+    }
+    return out + ')';
+  }
+
+  function build(v) {
+    v = v || {};
+    const ops = [];
+    let y = 0; // distance from the top of the page
+    const Y = top => (PAGE_H - top).toFixed(2);
+    const text = (s, x, top, font = 'reg', size = 10.5, color = BLACK) => {
+      if (!s) return;
+      ops.push(`BT /${FONTS[font][0]} ${size} Tf ${color} rg ${x.toFixed(2)} ${Y(top)} Td ${pdfString(s)} Tj ET`);
+    };
+    const center = (s, x1, x2, top, font, size, color) => text(s, x1 + (x2 - x1 - width(s, font, size)) / 2, top, font, size, color);
+    const dotted = (x1, x2, top) => ops.push(`0 0 0 RG 0.5 w [0.8 1.6] 0 d ${x1.toFixed(2)} ${Y(top)} m ${x2.toFixed(2)} ${Y(top)} l S [] 0 d`);
+    const solid = (x1, x2, top) => ops.push(`0 0 0 RG 0.6 w ${x1.toFixed(2)} ${Y(top)} m ${x2.toFixed(2)} ${Y(top)} l S`);
+    const box = (x, top, on) => {
+      ops.push(`0 0 0 RG 0.6 w ${x} ${Y(top + 8)} 8 8 re S`);
+      if (on) ops.push(`${x} ${Y(top + 8)} m ${x + 8} ${Y(top)} l ${x} ${Y(top)} m ${x + 8} ${Y(top + 8)} l S`);
+    };
+    // A labelled value on one line: "Label: value......"
+    const inline = (label, value, lineEnd, color = BLUE) => {
+      text(label, L, y);
+      const x = L + width(label, 'reg', 10.5) + 6;
+      text(value, x + 2, y, 'bold', 10.5, color);
+      dotted(x, lineEnd, y + 3);
+    };
+    // A full-width value with a caption under the line
+    const fieldBlock = (value, caption, x1 = L, maxLines = 2) => {
+      const lines = wrap(value, 'bold', 10.5, R - x1 - 4).slice(0, maxLines);
+      lines.forEach((ln, i) => text(ln, x1 + 2, y + i * 13, 'bold', 10.5, BLUE));
+      y += (Math.max(lines.length, 1) - 1) * 13;
+      dotted(x1, R, y + 3);
+      y += 12;
+      caption.forEach(c => { center(c, x1, R, y, 'reg', 7.5); y += 9; });
+    };
+
+    y = 72;  center('FORM 6', L, R, y, 'bold', 14);
+    y += 17; center('NOTICE OF ANNUAL RELEASE OF HOLDBACK', L, R, y, 'bold', 14);
+    y += 12; center('Construction Act', L, R, y, 'ital', 8);
+
+    y += 38; fieldBlock(v.owner, ['(name of owner)']);
+    y += 18; fieldBlock(v.contractor, ['(name of contractor)']);
+
+    y += 22; inline('Date of the Contract between the owner and the contractor:', v.contractDate, 440);
+
+    y += 30; text('Description of the premises: (include description of the improvement(s))', L, y);
+    y += 15;
+    const desc = wrap(v.premises, 'bold', 10.5, R - L).slice(0, 4);
+    desc.forEach((ln, i) => text(ln, L, y + i * 13, 'bold', 10.5, BLUE));
+    y += 4 * 13;
+
+    y += 16; text('(Use A or B, whichever is appropriate)', L, y, 'ital');
+    const ax = 108;
+    y += 24; box(68, y - 8, !!(v.lienPremises || '').trim()); text('A.', 88, y); text('Identification of premises for preservation of liens:', ax, y);
+    y += 20; fieldBlock(v.lienPremises, ['(if a lien attaches to the premises, a legal description of the premises,',
+                                       'including all property identifier numbers and addresses for the premises)'], ax, 3);
+    y += 14; box(68, y - 8, !!(v.lienOffice || '').trim()); text('B.', 88, y); text('Office to which claim for lien must be given to preserve lien:', ax, y);
+    y += 20; fieldBlock(v.lienOffice, ['(if the lien does not attach to the premises, the name and address of the person or body to whom the claim for lien must be given)'], ax, 3);
+
+    y += 16;
+    const amountText = 'Amount of holdback that the owner intends to pay to the contractor in respect to services or materials supplied by the contractor during the year immediately preceding the anniversary of the Date of the Contract:';
+    const amtLines = wrap(amountText, 'reg', 10.5, R - L);
+    amtLines.forEach((ln, i) => text(ln, L, y + i * 18));
+    y += (amtLines.length - 1) * 18;
+    const lastW = width(amtLines[amtLines.length - 1], 'reg', 10.5);
+    let ax2 = L + lastW + 6;
+    if (ax2 > R - 120) { y += 18; ax2 = L; }
+    text('$', ax2, y);
+    const amount = String(v.holdbackAmount || '').replace(/^\s*\$\s*/, '');
+    dotted(ax2 + 12, ax2 + 130, y + 3);
+    text(amount, ax2 + 12 + (118 - width(amount, 'bold', 10.5)) / 2, y, 'bold', 10.5, RED);
+
+    y += 26; inline('Intended payment date:', v.paymentDate, 300);
+
+    // No "additional information" section: the release package leaves it out.
+    y = Math.max(y + 60, 640);
+    inline('Date:', v.noticeDate, 250);
+    solid(320, R, y + 3);
+    center('(owner)', 320, R, y + 13, 'reg', 7.5);
+
+    text('CA-6-E (2025/11)', L, 752, 'reg', 7);
+
+    // ---- assemble the PDF file ----
+    const content = ops.join('\n');
+    const objs = [
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_W} ${PAGE_H}] /Resources << /Font << /F1 5 0 R /F2 6 0 R /F3 7 0 R >> >> /Contents 4 0 R >>`,
+      `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+      ...['reg', 'bold', 'ital'].map(f => `<< /Type /Font /Subtype /Type1 /BaseFont /${FONTS[f][1]} /Encoding /WinAnsiEncoding >>`),
+      `<< /Title ${pdfString('Form 6 - Notice of Annual Release of Holdback')} /Producer (Form 6 prefill tool) >>`
+    ];
+    let pdf = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n';
+    const offsets = [];
+    objs.forEach((o, i) => { offsets.push(pdf.length); pdf += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+    const xref = pdf.length;
+    pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offsets.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('');
+    pdf += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R /Info ${objs.length} 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+    // Every character above is a single byte (0-255), so copy them straight into bytes.
+    const bytes = new Uint8Array(pdf.length);
+    for (let i = 0; i < pdf.length; i++) bytes[i] = pdf.charCodeAt(i);
+    return bytes.buffer;
+  }
+
+  return { build };
+})();
+</script>
+<script>/* src/documents/letters-pdf.js */
+// LetterPdf – the two annual holdback release letters on the company letterhead, as PDFs drawn in the browser
+// (standard Helvetica fonts, logo embedded as JPEG; no libraries). Wording follows the Word templates
+// "Contract Annual Holdback Release Letter to Trade / to Owner" (2026-11-24).
+//
+//   await LetterPdf.trade({ contract, project, profile, dueISO })          -> ArrayBuffer
+//   await LetterPdf.owner({ project, profile, month: 'YYYY-MM', trades })  -> ArrayBuffer   trades: [{ contractor, amount }]
+//
+// The letterhead (logo and footer lines) is in LETTERHEAD below; the logo comes from <script id="letterhead-logo">.
+const LetterPdf = (() => {
+  const LETTERHEAD = {
+    footerRight: '3 Bridgman Avenue, Suite 101 Toronto, ON M5R 3V4',
+    footerContact: [['888.411.7685 ', 'reg'], ['t ', 'bold'], ['888.519.5361 ', 'reg'], ['f ', 'bold'], ['| PodiumDevelopments.com', 'reg']],
+    construction: 'Podium Developments'       // "… (the Construction Manager)"
+  };
+
+  const PAGE_W = 612, PAGE_H = 792, L = 72, R = 540;       // US Letter, 1in side margins (as in the Word templates)
+  const BODY_TOP = 104, BODY_BOTTOM = 728, SIZE = 11, LINE = 14;
+  const FONTS = { reg: ['F1', 'Helvetica', '{s}px Arial'], bold: ['F2', 'Helvetica-Bold', 'bold {s}px Arial'],
+                  ital: ['F3', 'Helvetica-Oblique', 'italic {s}px Arial'], boldital: ['F4', 'Helvetica-BoldOblique', 'italic bold {s}px Arial'] };
+
+  const ctx = document.createElement('canvas').getContext('2d');
+  const width = (s, font, size = SIZE) => { ctx.font = FONTS[font][2].replace('{s}', size); return ctx.measureText(s).width; };
+
+  // WinAnsi (Windows-1252) strings for the standard fonts – same as form6-pdf.js.
+  const CP1252 = { 0x20AC:0x80, 0x2018:0x91, 0x2019:0x92, 0x201C:0x93, 0x201D:0x94, 0x2022:0x95, 0x2013:0x96, 0x2014:0x97, 0x2026:0x85 };
+  function pdfString(s) {
+    let out = '(';
+    for (const ch of String(s)) {
+      let c = ch.codePointAt(0);
+      if (CP1252[c]) c = CP1252[c]; else if (c > 255 || (c >= 0x80 && c < 0xA0)) c = 0x3F;
+      if (c === 0x28 || c === 0x29 || c === 0x5C) out += '\\' + String.fromCharCode(c);
+      else if (c < 0x20 || c > 0x7E) out += '\\' + c.toString(8).padStart(3, '0');
+      else out += String.fromCharCode(c);
+    }
+    return out + ')';
+  }
+
+  // ---------- logo: PNG (with transparency) -> JPEG on white, once ----------
+  let logoPromise = null;
+  function logo() {
+    const el = document.getElementById('letterhead-logo');
+    if (!el) return Promise.resolve(null);
+    return logoPromise ||= new Promise(resolve => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        c.width = img.naturalWidth; c.height = img.naturalHeight;
+        const g = c.getContext('2d');
+        g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0);
+        resolve({ w: c.width, h: c.height, jpeg: atob(c.toDataURL('image/jpeg', 0.92).split(',')[1]) });
+      };
+      img.onerror = () => resolve(null);
+      img.src = 'data:image/png;base64,' + el.textContent.trim();
+    });
+  }
+
+  // ---------- a small page-flowing writer ----------
+  function Doc() {
+    const pages = [];
+    let ops, y;
+    const Y = top => (PAGE_H - top).toFixed(2);
+    const newPage = () => { ops = []; pages.push(ops); y = BODY_TOP; };
+    newPage();
+    const ensure = h => { if (y + h > BODY_BOTTOM) newPage(); };
+    const text = (s, x, top, font = 'reg', size = SIZE) => {
+      if (s) ops.push(`BT /${FONTS[font][0]} ${size} Tf 0 0 0 rg ${x.toFixed(2)} ${Y(top)} Td ${pdfString(s)} Tj ET`);
+    };
+
+    /** Rich paragraph: segments [[text, font], …] wrapped to the column; `indent` for the first line, `left` for all. */
+    function para(segments, { left = L, firstIndent = 0, after = 0, line = LINE } = {}) {
+      const words = [];
+      segments.forEach(([t, font]) => String(t).split(/(\s+)/).forEach(w => { if (w) words.push([w, font || 'reg']); }));
+      const lines = []; let cur = [], curW = 0;
+      const maxW = i => R - left - (i === 0 ? firstIndent : 0);
+      words.forEach(([w, f]) => {
+        const ww = width(w, f);
+        if (/^\s+$/.test(w)) { if (cur.length) { cur.push([' ', f]); curW += width(' ', f); } return; }
+        if (curW + ww > maxW(lines.length) && cur.length) {
+          while (cur.length && /^\s+$/.test(cur[cur.length - 1][0])) cur.pop();
+          lines.push(cur); cur = []; curW = 0;
+        }
+        cur.push([w, f]); curW += ww;
+      });
+      if (cur.length) lines.push(cur);
+      lines.forEach((ln, i) => {
+        ensure(line);
+        let x = left + (i === 0 ? firstIndent : 0);
+        ln.forEach(([w, f]) => { text(w, x, y, f); x += width(w, f); });
+        y += line;
+      });
+      if (!lines.length) y += line;
+      y += after;
+    }
+    const gap = h => { y += h; };
+    /** Label at the left, value at a tab stop (the "To:" / "RE:" blocks). */
+    function tabbed(label, values, tab = L + 36) {
+      values.forEach((v, i) => {
+        ensure(LINE);
+        if (i === 0) text(label, L, y);
+        if (Array.isArray(v)) { let x = tab; v.forEach(([t, f]) => { text(t, x, y, f); x += width(t, f); }); }
+        else text(v, tab, y);
+        y += LINE;
+      });
+    }
+    /** Two-column ruled table; rows: [[left segments], right text, { boldRight }]. Breaks across pages row by row. */
+    function table(rows, { colSplit = L + 0.773 * (R - L), rowH = 20 } = {}) {
+      // Widen the right column when its text (e.g. a header) would not fit between the divider and the edge.
+      const rightW = Math.max(...rows.map(r => width(r[1], r[2] && r[2].boldRight ? 'bold' : 'reg')));
+      colSplit = Math.min(colSplit, R - 10 - rightW);
+      ensure(Math.min(rows.length, 3) * rowH + 4);   // keep at least the first rows with the text above
+      rows.forEach(r => {
+        if (y - 14 + rowH > BODY_BOTTOM) newPage();
+        const rowTop = y - 14, base = rowTop + 14;
+        let x = L + 5; r[0].forEach(([t, f]) => { text(t, x, base, f || 'reg'); x += width(t, f || 'reg'); });
+        const rf = r[2] && r[2].boldRight ? 'bold' : 'reg';
+        text(r[1], R - 5 - width(r[1], rf), base, rf);
+        ops.push(`0 0 0 RG 0.5 w ${L} ${Y(rowTop + rowH)} ${R - L} ${rowH} re S`);
+        ops.push(`${colSplit.toFixed(2)} ${Y(rowTop)} m ${colSplit.toFixed(2)} ${Y(rowTop + rowH)} l S`);
+        y += rowH;
+      });
+      y += 0;
+    }
+    function bullets(items, { left = L + 36 } = {}) {
+      items.forEach(t => { ensure(LINE); text('•', left - 12, y); para([[t]], { left, line: LINE }); });
+    }
+    function signature(profile) {
+      ensure(LINE * 7);
+      text('Regards,', L, y); y += LINE * 2.5;
+      text('_________________________________', L, y); y += LINE;
+      const name = [profile.firstName, profile.lastName].filter(Boolean).join(' ');
+      text(name || 'Name', L, y); y += LINE;
+      text(profile.jobTitle || 'Project Manager', L, y); y += LINE;
+      text('Podium Development Corp.', L, y, 'bold'); y += LINE;   // always the company on the letterhead
+    }
+
+    async function finish(title) {
+      const lg = await logo();
+      const n = pages.length;
+      pages.forEach((p, i) => {
+        // header: logo top-right, as in the Word header (1.79in × 0.67in)
+        if (lg) { const w = 129, h = w * lg.h / lg.w; p.push(`q ${w} 0 0 ${h.toFixed(2)} ${(R - w).toFixed(2)} ${(PAGE_H - 31 - h).toFixed(2)} cm /Im1 Do Q`); }
+        // footer
+        const fs = 8, ft = (s, x, top, f = 'reg') => p.push(`BT /${FONTS[f][0]} ${fs} Tf 0 0 0 rg ${x.toFixed(2)} ${Y(top)} Td ${pdfString(s)} Tj ET`);
+        ft(LETTERHEAD.footerRight, R - width(LETTERHEAD.footerRight, 'reg', fs), PAGE_H - 52);
+        ft(`Page ${i + 1} of ${n}`, L, PAGE_H - 40);
+        let x = R - LETTERHEAD.footerContact.reduce((s, [t, f]) => s + width(t, f, fs), 0);
+        LETTERHEAD.footerContact.forEach(([t, f]) => { ft(t, x, PAGE_H - 40, f); x += width(t, f, fs); });
+      });
+
+      // objects: 1 catalog, 2 pages, 3-6 fonts, 7 image (optional), 8 info, then page + content pairs
+      const objs = [];
+      const add = o => { objs.push(o); return objs.length; };
+      add('<< /Type /Catalog /Pages 2 0 R >>');
+      add(null); // pages, filled below
+      const fontIds = ['reg', 'bold', 'ital', 'boldital'].map(f => add(`<< /Type /Font /Subtype /Type1 /BaseFont /${FONTS[f][1]} /Encoding /WinAnsiEncoding >>`));
+      const imgId = lg ? add(`<< /Type /XObject /Subtype /Image /Width ${lg.w} /Height ${lg.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${lg.jpeg.length} >>\nstream\n${lg.jpeg}\nendstream`) : 0;
+      const infoId = add(`<< /Title ${pdfString(title)} /Producer (Form 6 holdback tool) >>`);
+      const res = `<< /Font << ${fontIds.map((id, i) => `/F${i + 1} ${id} 0 R`).join(' ')} >>${imgId ? ` /XObject << /Im1 ${imgId} 0 R >>` : ''} >>`;
+      const kids = pages.map(p => {
+        const content = p.join('\n');
+        const cId = add(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+        return add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_W} ${PAGE_H}] /Resources ${res} /Contents ${cId} 0 R >>`);
+      });
+      objs[1] = `<< /Type /Pages /Kids [${kids.map(k => k + ' 0 R').join(' ')}] /Count ${kids.length} >>`;
+
+      let pdf = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n';
+      const offsets = [];
+      objs.forEach((o, i) => { offsets.push(pdf.length); pdf += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+      const xref = pdf.length;
+      pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offsets.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('');
+      pdf += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R /Info ${infoId} 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+      const bytes = new Uint8Array(pdf.length);
+      for (let i = 0; i < pdf.length; i++) bytes[i] = pdf.charCodeAt(i) & 0xFF;
+      return bytes.buffer;
+    }
+
+    return { para, gap, tabbed, table, bullets, signature, finish, text };
+  }
+
+  const money = n => '$ ' + Number(n || 0).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const longISO = iso => Fmt.longDate(Fmt.parseISO(iso));
+  const B = t => [t || '', 'bold'];
+  const reLine = (project, contract) => [project.name || 'Project', contract && contract.title ? contract.title : null].filter(Boolean).join(' – ');
+  const siteOf = project => project.address || project.premises || '';
+
+  // ---------- letter to the trade (one contract, one anniversary) ----------
+  async function trade({ contract, project = {}, profile = {}, dueISO, date = Fmt.today() }) {
+    const t = Form6Model.holdbackTotals(contract, dueISO);
+    const owner = contract.owner || project.owner || 'Owner';
+    const d = Doc();
+    d.text(Fmt.longDate(date), L, BODY_TOP); d.gap(LINE * 2);
+    d.tabbed('To:', [contract.tradeContact || '', contract.contractor].filter(Boolean));
+    d.gap(LINE);
+    d.tabbed('RE:', [[B(reLine(project, contract))], [B('Trade Notice of Statutory Annual Holdback')]]);
+    d.gap(LINE);
+    d.para([[LETTERHEAD.construction + ' (the Construction Manager) on behalf of '], B(owner), [' (the Owner), completed an administrative review of the contract records for '],
+            B(siteOf(project)), ['. Based on our official contract records, your Contract was signed on '], B(longISO(contract.contractDate)),
+            [', establishing the annual contract anniversary date as '], B(longISO(dueISO)), ['.']], { after: LINE });
+    d.para([['In accordance with Section 26 of the Ontario Construction Act (the "Act"), qualifying multi-year contracts are subject to the mandatory annual release of the 10% statutory basic holdback accumulated during the 12-month period immediately preceding the contract anniversary date. Based on billing records, '],
+            B(contract.contractor), [' is eligible for the release of statutory holdback in the amount set out below:']], { after: LINE });
+    d.table([
+      [[['Total Contract Value']], contract.contractValue != null && contract.contractValue !== '' ? money(contract.contractValue) : '—'],
+      [[['Total Holdback Retained to Date']], money(t.retained)],
+      [[['Total Holdback Released to Date']], money(t.released)],
+      [[['Total Net Holdback to Date (eligible amount)', 'bold']], money(t.net), { boldRight: true }]
+    ]);
+    d.gap(LINE * 0.5);
+    d.para([['Please find attached the published Notice attached (published no later than 14 days after the anniversary date, as required). Pursuant to Section 26(4) of the Act, the Owner will release the holdback funds between sixty (60) and seventy-four (74) days following the publication date, provided no claims for liens have been registered or preserved on title, and the following have been provided for us to process your holdback release payment application:']]);
+    d.bullets(['Application for payment (Proper invoice and schedule of values)', 'Statutory Declaration', 'WSIB Clearance Certificate.']);
+    d.gap(LINE);
+    d.signature(profile);
+    d.gap(LINE);
+    d.para([['ENCLOSURES: ', 'bold'], ['Published Copy of Form 6']]);
+    return d.finish('Annual Holdback Release Letter to Trade - ' + contract.contractor);
+  }
+
+  // ---------- letter to the owner (one project, one month of anniversaries) ----------
+  async function owner({ project = {}, profile = {}, month, trades, date = Fmt.today() }) {
+    const [yy, mm] = month.split('-').map(Number);
+    const monthName = Fmt.MONTHS[mm - 1] + ' ' + yy;
+    const d = Doc();
+    d.text(Fmt.longDate(date), L, BODY_TOP); d.gap(LINE * 2);
+    d.tabbed('To:', [project.owner || 'Owner']);
+    d.gap(LINE);
+    d.tabbed('RE:', [[B(reLine(project))], [B('Notice of Statutory Annual Holdback Release')]]);
+    d.gap(LINE);
+    d.para([[LETTERHEAD.construction + ' (the Construction Manager) on behalf of '], B(project.owner || 'the Owner'), [' (the Owner), completed an administrative review of the contract records for '],
+            B(siteOf(project)), ['. Based on our official contract records, the following Trade Contracts were signed in '], B(Fmt.MONTHS[mm - 1]), ['.']], { after: LINE });
+    d.para([['In accordance with Section 26 of the Ontario Construction Act (the "Act"), qualifying multi-year contracts are subject to the mandatory annual release of the 10% statutory basic holdback accumulated during the 12-month period immediately preceding the contract anniversary date. The following are eligible for the release of statutory holdback in the amounts set out below:']], { after: LINE });
+    d.table([[[['Trade', 'bold']], 'Annual Release Amount', { boldRight: true }],
+             ...trades.map(tr => [[[tr.contractor]], money(tr.amount)]),
+             [[['Total', 'bold']], money(Math.round(trades.reduce((s, tr) => s + (Number(tr.amount) || 0), 0) * 100) / 100), { boldRight: true }]]);
+    d.gap(LINE * 0.5);
+    d.para([['Please find attached the Form 6 (Notice of Annual Release of Holdback) to be published on your behalf. This notice is required to be published no later than 14 days after the anniversary date. We publish on your behalf once a month to cover the proceeding 14 day anniversary dates and two weeks early for the subsequent anniversary dates in the month. The following schedule aligns with all statutory requirements.']]);
+    d.bullets(['Month 1: Notice Published mid-month for any anniversary dates that month',
+               'Month 2: Trade invoices submitted and processed (30 days prior to Owner release)',
+               'Month 3: Owner release of holdback funds to trade (60-74 days after publication)']);
+    d.gap(LINE);
+    d.signature(profile);
+    d.gap(LINE);
+    d.para([['ENCLOSURES: ', 'bold'], ['Form 6']]);
+    return d.finish('Annual Holdback Release Letter to Owner - ' + monthName);
+  }
+
+  return { trade, owner, LETTERHEAD };
+})();
+</script>
+<script>/* src/core/pdf-preview.js */
+// PdfPreview – shows a PDF in a page's preview dialog.
+//
+// Normally that's Chrome's own PDF viewer in the dialog's <iframe>. Inside Procore, though, the app runs in a sandboxed
+// iframe, and Chrome won't start its PDF viewer in a sandboxed frame (the preview shows a "blocked" page). So when the
+// app is shown in a frame, the pages are drawn onto canvases with PDF.js (loaded from cdnjs the first time) instead.
+//
+//   PdfPreview.show(frame, bytes)   frame: the dialog's <iframe>; bytes: ArrayBuffer or Uint8Array of the PDF.
+//                                   Call it after the dialog is open (the pages are sized to its width).
+const PdfPreview = (() => {
+  const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+  const framed = (() => { try { return window.top !== window.self; } catch (e) { return true; } })();
+  let url = null, lib = null, showing = 0;
+
+  function loadLib() {
+    lib ||= new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = PDFJS + 'pdf.min.js';
+      s.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js'; resolve(window.pdfjsLib); };
+      s.onerror = () => { lib = null; reject(new Error('the PDF viewer could not be loaded')); };
+      document.head.appendChild(s);
+    });
+    return lib;
+  }
+
+  /** The box next to the frame that holds the drawn pages. */
+  function pagesBox(frame) {
+    let box = frame.parentNode.querySelector('.pdf-pages');
+    if (!box) {
+      box = document.createElement('div');
+      box.className = 'pdf-pages';
+      box.style.cssText = 'flex:1;min-height:0;overflow:auto;background:#e9ebef;padding:16px;box-sizing:border-box';
+      frame.after(box);
+    }
+    return box;
+  }
+
+  async function show(frame, bytes) {
+    const mine = ++showing;
+    if (url) { URL.revokeObjectURL(url); url = null; }
+    const box = pagesBox(frame);
+    if (!framed) {
+      box.hidden = true; frame.hidden = false;
+      url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+      frame.src = url;
+      return;
+    }
+    frame.hidden = true; frame.removeAttribute('src');
+    box.hidden = false;
+    box.innerHTML = '<p class="meta" style="text-align:center">Loading preview…</p>';
+    try {
+      const pdfjs = await loadLib();
+      // A copy: PDF.js hands the data to its worker, which would empty the caller's buffer.
+      const data = new Uint8Array(bytes instanceof ArrayBuffer ? bytes.slice(0) : bytes.slice());
+      const doc = await pdfjs.getDocument({ data }).promise;
+      if (mine !== showing) return;
+      box.innerHTML = '';
+      const width = Math.max(280, box.clientWidth - 32), ratio = window.devicePixelRatio || 1;
+      for (let n = 1; n <= doc.numPages; n++) {
+        const page = await doc.getPage(n);
+        if (mine !== showing) return;
+        const viewport = page.getViewport({ scale: (width / page.getViewport({ scale: 1 }).width) * ratio });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.floor(viewport.width); canvas.height = Math.floor(viewport.height);
+        canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', `Page ${n} of ${doc.numPages}`);
+        canvas.style.cssText = `display:block;width:${width}px;max-width:100%;margin:0 auto 16px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.18)`;
+        box.appendChild(canvas);
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+      }
+    } catch (e) {
+      if (mine !== showing) return;
+      box.innerHTML = '';
+      const p = document.createElement('p');
+      p.style.textAlign = 'center';
+      p.textContent = `The preview can't be shown here (${e.message || e}). Use Download to open the PDF.`;
+      box.appendChild(p);
+    }
+  }
+
+  return { show };
+})();
+</script>
+<script>/* src/documents/zip.js */
+// Zip – builds a .zip of files in the browser (stored, not compressed: the PDFs and .docx inside are already
+// compressed or small). UTF-8 file names, folders via "/" in the name.
+//   Zip.build([{ name: 'folder/file.pdf', data: ArrayBuffer | Uint8Array | string }], date?) -> Uint8Array
+const Zip = (() => {
+  const CRC_TABLE = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+    return t;
+  })();
+  function crc32(bytes) {
+    let c = 0xFFFFFFFF;
+    for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+  const toBytes = d => typeof d === 'string' ? new TextEncoder().encode(d) : d instanceof Uint8Array ? d : new Uint8Array(d);
+
+  function build(files, date = new Date()) {
+    const time = (date.getHours() << 11) | (date.getMinutes() << 5) | (date.getSeconds() >> 1);
+    const day = ((date.getFullYear() - 1980) << 9) | ((date.getMonth() + 1) << 5) | date.getDate();
+    const parts = [], central = [];
+    let offset = 0;
+    for (const f of files) {
+      const name = new TextEncoder().encode(f.name), data = toBytes(f.data), crc = crc32(data);
+      const local = new DataView(new ArrayBuffer(30));
+      local.setUint32(0, 0x04034B50, true); local.setUint16(4, 20, true); local.setUint16(6, 0x0800, true);   // UTF-8 names
+      local.setUint16(8, 0, true); local.setUint16(10, time, true); local.setUint16(12, day, true);
+      local.setUint32(14, crc, true); local.setUint32(18, data.length, true); local.setUint32(22, data.length, true);
+      local.setUint16(26, name.length, true); local.setUint16(28, 0, true);
+      parts.push(new Uint8Array(local.buffer), name, data);
+
+      const c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014B50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+      c.setUint16(10, 0, true); c.setUint16(12, time, true); c.setUint16(14, day, true);
+      c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true);
+      c.setUint16(28, name.length, true); c.setUint32(42, offset, true);
+      central.push(new Uint8Array(c.buffer), name);
+      offset += 30 + name.length + data.length;
+    }
+    const centralSize = central.reduce((s, p) => s + p.length, 0);
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054B50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+    end.setUint32(12, centralSize, true); end.setUint32(16, offset, true);
+    const all = [...parts, ...central, new Uint8Array(end.buffer)];
+    const out = new Uint8Array(all.reduce((s, p) => s + p.length, 0));
+    let pos = 0; all.forEach(p => { out.set(p, pos); pos += p.length; });
+    return out;
+  }
+
+  return { build, crc32 };
+})();
+</script>
+<script>/* src/documents/pdf-merge.js */
+// PdfMerge – joins PDFs made by this app (LetterPdf, Form6Pdf) into one file, pages in order.
+// Those PDFs are plain PDF 1.4: one xref table, no compressed object streams, object references only in the
+// dictionaries (never inside stream data), which is what this relies on. It is not a general-purpose PDF merger.
+//
+//   PdfMerge.concat([arrayBuffer, …], title?) -> ArrayBuffer
+const PdfMerge = (() => {
+  const toStr = buf => { const b = new Uint8Array(buf); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return s; };
+  const toBuf = s => { const b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b.buffer; };
+
+  /** { number: body } of every object in one PDF, read through its xref table. */
+  function objects(pdf) {
+    const xrefAt = Number(pdf.slice(pdf.lastIndexOf('startxref') + 9).trim().split(/\s+/)[0]);
+    const head = pdf.slice(xrefAt).match(/^xref\s+(\d+)\s+(\d+)\s+/);
+    if (!head) throw new Error('Unsupported PDF (no xref table)');
+    const first = Number(head[1]), count = Number(head[2]);
+    const rows = pdf.slice(xrefAt + head[0].length).split(/\r?\n/).slice(0, count);
+    const out = {};
+    rows.forEach((row, i) => {
+      const [off, , type] = row.trim().split(/\s+/);
+      if (type !== 'n') return;
+      const start = Number(off), body = pdf.indexOf('obj', start) + 3, end = pdf.indexOf('endobj', bodyEnd(pdf, body));
+      out[first + i] = pdf.slice(body, end).replace(/^\s+|\s+$/g, '');
+    });
+    return out;
+  }
+  // Skip over a stream's raw bytes (which may contain anything) using its /Length.
+  function bodyEnd(pdf, body) {
+    const s = pdf.indexOf('stream', body), e = pdf.indexOf('endobj', body);
+    if (s < 0 || s > e) return body;
+    const len = Number((pdf.slice(body, s).match(/\/Length\s+(\d+)/) || [])[1]);
+    return isNaN(len) ? body : pdf.indexOf('\n', s) + 1 + len;
+  }
+  /** Renumber "n 0 R" references in the dictionary part only; stream data is left as it is. */
+  function renumber(body, map) {
+    const s = body.indexOf('stream');
+    const dict = s < 0 ? body : body.slice(0, s), rest = s < 0 ? '' : body.slice(s);
+    return dict.replace(/(\d+) 0 R\b/g, (m, n) => (map[n] ? map[n] + ' 0 R' : m)) + rest;
+  }
+
+  function concat(buffers, title = '') {
+    const out = ['<< /Type /Catalog /Pages 2 0 R >>', null];   // 1 catalog, 2 pages (filled in below)
+    const kids = [];
+    buffers.forEach(buf => {
+      const objs = objects(toStr(buf));
+      const map = {};
+      Object.keys(objs).forEach(n => {
+        if (/\/Type\s*\/(Catalog|Pages)\b/.test(objs[n]) || /\/Producer\b/.test(objs[n])) return;   // rebuilt / dropped
+        out.push(null); map[n] = out.length;
+      });
+      Object.keys(map).forEach(n => {
+        let body = renumber(objs[n], map);
+        if (/\/Type\s*\/Page\b/.test(body)) { body = body.replace(/\/Parent\s+\d+ 0 R/, '/Parent 2 0 R'); kids.push(map[n]); }
+        out[map[n] - 1] = body;
+      });
+    });
+    out[1] = `<< /Type /Pages /Kids [${kids.map(k => k + ' 0 R').join(' ')}] /Count ${kids.length} >>`;
+    let info = 0;
+    if (title) { out.push(`<< /Title (${title.replace(/[\\()]/g, '\\$&').replace(/[^\x20-\x7e]/g, '-')}) >>`); info = out.length; }
+    let pdf = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n';
+    const offsets = [];
+    out.forEach((o, i) => { offsets.push(pdf.length); pdf += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+    const xref = pdf.length;
+    pdf += `xref\n0 ${out.length + 1}\n0000000000 65535 f \n` + offsets.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('');
+    pdf += `trailer\n<< /Size ${out.length + 1} /Root 1 0 R${info ? ` /Info ${info} 0 R` : ''} >>\nstartxref\n${xref}\n%%EOF\n`;
+    return toBuf(pdf);
+  }
+
+  return { concat };
+})();
+</script>
+<script>/* src/core/package.js */
+// ReleasePackage – a monthly holdback release package: one project, the contracts picked for it, and a month –
+// each contract's anniversary in that month.
+// The package lives in the Package page's address (package.html?month=YYYY-MM&ids=…), so it needs no storage;
+// publication and release status come from the release records (store.getReleases) as everywhere else.
+//
+//   ReleasePackage.link(month, contractIds)                       -> 'package.html?…'
+//   ReleasePackage.fromUrl(location.search)                        -> { month, ids }
+//   ReleasePackage.items(contracts, month, ids, releases)         -> [{ contract, dueISO, inMonth, holdback, totals, cycle… }]
+//   ReleasePackage.checks({ items, project, profile })            -> [{ level: 'error'|'warn', text }]
+//   ReleasePackage.form6Values({ items, project, profile, settings, noticeDate }) -> one Form 6 for all the trades (or null)
+//   await ReleasePackage.ownerWithForm6({ items, project, profile, settings, letterDate, month }) -> one PDF: owner letter + Form 6
+//   await ReleasePackage.tradeLetterFiles({ items, project, profile, letterDate }) -> [{ name, data }] for a zip
+const ReleasePackage = (() => {
+  const link = (month, ids) => 'package.html?month=' + encodeURIComponent(month) + '&ids=' + ids.map(encodeURIComponent).join(',');
+  function fromUrl(search) {
+    const q = new URLSearchParams(search);
+    return { month: q.get('month') || Fmt.toISO(Fmt.today()).slice(0, 7), ids: (q.get('ids') || '').split(',').filter(Boolean) };
+  }
+
+  /** A package's name: "November 2026". */
+  function describe(pkg) {
+    const [y, m] = pkg.month.split('-').map(Number);
+    return Fmt.MONTHS[m - 1] + ' ' + y;
+  }
+
+  /** Each picked contract with its anniversary in the package month (else its current one, flagged inMonth: false). */
+  function items(contracts, month, ids, releases) {
+    const byId = Object.fromEntries(contracts.map(c => [c.id, c]));
+    return ids.map(id => byId[id]).filter(Boolean).map(contract => {
+      const inMonthISO = Form6Model.anniversaryInMonth(contract, month);
+      const dueISO = inMonthISO || Form6Model.cycle(contract, releases).dueISO;
+      const release = releases[Form6Model.releaseKey(contract.id, dueISO)] || {};
+      return { contract, dueISO, inMonth: !!inMonthISO, release,
+               holdback: Form6Model.holdbackFor(contract, dueISO), totals: Form6Model.holdbackTotals(contract, dueISO) };
+    }).sort((a, b) => a.dueISO.localeCompare(b.dueISO) || a.contract.contractor.localeCompare(b.contract.contractor));
+  }
+
+  function checks({ items, project, profile }) {
+    const out = [];
+    const err = text => out.push({ level: 'error', text }), warn = text => out.push({ level: 'warn', text });
+    const p = project || {};
+    if (!items.length) err('No contracts in this package.');
+    else if (!items.some(i => i.holdback.amount > 0)) err('None of these contracts has holdback to release.');
+    if (!p.owner && items.some(i => !i.contract.owner)) err('The owner is missing – set it up for this project on the Setup page.');
+    if (!(p.lienPremises || p.lienOffice) && items.some(i => !(i.contract.lienPremises || i.contract.lienOffice))) {
+      err('Lien details (A and B) are missing – set them up for this project on the Setup page. ConstructConnect requires both.');
+    } else if (!(p.lienPremises && p.lienOffice)) warn('Only one of the lien details (A or B) is set – ConstructConnect requires both.');
+    if (!(profile.firstName || profile.lastName)) warn('Your name is missing, so the letters are signed "Name" – set it on the Setup page.');
+    else if (profile.nameFromProcore) out.push({ level: 'info', text: `The letters are signed with your Procore name (${profile.firstName} ${profile.lastName}). Add your title on the Setup page.` });
+    // Contracts with nothing to release are left out: one line for all of them, not a warning each.
+    const empty = items.filter(i => !(i.holdback.amount > 0));
+    if (empty.length && empty.length < items.length) {
+      const noRet = empty.filter(i => Form6Model.retainage(i.contract).enabled === false).length;
+      out.push({ level: 'info', text: `Left out of the package – no holdback to release: ${empty.length} contract${empty.length === 1 ? '' : 's'}` +
+        (noRet ? `, ${noRet} of them with no retainage set up in Procore.` : '.') });
+    }
+    items.filter(i => i.holdback.amount > 0).forEach(i => {
+      const who = i.contract.contractor;
+      if (i.holdback.source === 'unknown') warn(`${who}: Procore gave no retainage total on the latest invoice – check the amount.`);
+      if (!i.inMonth) warn(`${who}: its anniversary (${Fmt.longDate(Fmt.parseISO(i.dueISO))}) is not in this month.`);
+      if (i.release.processedAt || i.release.releasedAt) warn(`${who}: Form 6 for this anniversary was already published.`);
+    });
+    return out;
+  }
+
+  const fileDate = iso => iso;   // YYYY-MM-DD sorts well in file names
+  const clean = s => Fmt.safeFileName(s || '').slice(0, 80) || 'Untitled';
+
+  /** Days from the package date to the intended payment date on Form 6. */
+  const PAYMENT_DAYS = 74;
+  /**
+   * One Form 6 for every trade in the package with holdback to release:
+   *   contractor – the trade names, "; "-separated; amount – the total holdback;
+   *   date of the contract – the package date (the date on the letters); intended payment date – PAYMENT_DAYS later;
+   *   no additional information.
+   * Owner, premises, lien details and your details are the project's / profile's.
+   */
+  function form6Values({ items, project, profile, settings = {}, noticeDate }) {
+    const releasing = items.filter(i => i.holdback.amount > 0);
+    if (!releasing.length) return null;
+    const date = noticeDate || Fmt.today();
+    const per = releasing.map(i => Form6Model.formValues({ contract: i.contract, project, profile, settings, releases: {}, dueISO: i.dueISO, noticeDate: date }));
+    const total = Math.round(releasing.reduce((s, i) => s + i.holdback.amount, 0) * 100) / 100;
+    const join = list => list.filter(Boolean).join('; ');
+    return Object.assign({}, per[0], {
+      contractor: join(per.map(v => v.contractor)),
+      poNumber: join(per.map(v => v.poNumber)),
+      contractDate: Fmt.longDate(date),
+      holdbackAmount: Fmt.money(total),
+      paymentDate: Fmt.longDate(Fmt.addDays(date, PAYMENT_DAYS)),
+      additionalInfo: ''
+    });
+  }
+
+  /** The letter to the owner followed by the Form 6, as one PDF. */
+  async function ownerWithForm6({ items, project, profile, settings, letterDate, month }) {
+    const releasing = items.filter(i => i.holdback.amount > 0);
+    const letter = await LetterPdf.owner({ project, profile, month, date: letterDate,
+      trades: releasing.map(i => ({ contractor: i.contract.contractor, amount: i.holdback.amount, dueISO: i.dueISO })) });
+    const form6 = Form6Pdf.build(form6Values({ items, project, profile, settings, noticeDate: letterDate }));
+    return PdfMerge.concat([letter, form6], 'Letter to the owner and Form 6');
+  }
+
+  /** Every trade letter (trades with holdback to release), ready to zip. */
+  async function tradeLetterFiles({ items, project, profile, letterDate }) {
+    const out = [];
+    for (const i of items.filter(x => x.holdback.amount > 0)) {
+      out.push({ name: `Trade Letter - ${clean(i.contract.contractor)} - ${fileDate(i.dueISO)}.pdf`,
+                 data: await LetterPdf.trade({ contract: i.contract, project, profile, dueISO: i.dueISO, date: letterDate }) });
+    }
+    return out;
+  }
+
+  /** What the dashboard keeps of each item, so it can show packages without loading every project's contracts. */
+  const snapshot = items => items.map(i => ({ contractId: i.contract.id, contractor: i.contract.contractor, dueISO: i.dueISO, amount: i.holdback.amount }));
+
+  const PUBLISH_DAYS = Form6Model.PUBLISH_DAYS;   // Form 6 is published no later than 14 days after the anniversary
+  const STATUS = { open: 'Open', closed: 'Closed' };
+  /**
+   * A package is Open until someone marks it Closed (on the Packages dashboard or the package page); it can be reopened.
+   * total / amount: the trades with holdback to release and their total.
+   */
+  function status(pkg) {
+    const items = (pkg.items || []).filter(i => i.amount > 0);
+    const code = pkg.closedAt ? 'closed' : 'open';
+    return { code, label: STATUS[code], total: items.length, amount: items.reduce((s, i) => s + i.amount, 0) };
+  }
+
+  return { link, fromUrl, items, checks, form6Values, ownerWithForm6, tradeLetterFiles, PAYMENT_DAYS, snapshot, status, describe, STATUS, PUBLISH_DAYS };
+})();
+</script>
+<script>
+(async () => {
+  const $ = id => document.getElementById(id);
+  const store = await DataSource.pick();
+  AppBanner.init(store);
+  const editable = AppBanner.canEdit(store);   // view only: previews and downloads, no publishing or edits
+  const loadTemplate = () => Uint8Array.from(atob($('docx-template').textContent.trim()), c => c.charCodeAt(0));
+  const notice = $('notice');
+  const showNotice = html => { notice.innerHTML = html; notice.hidden = false; notice.classList.remove('ok'); };
+  const PDF = 'application/pdf', DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
+  // The package is saved (see the Packages dashboard): ?id=… opens it. An old-style ?month=…&ids=… link is saved first.
+  const query = new URLSearchParams(location.search);
+  let record;
+  try {
+    if (query.get('id')) record = await store.getPackage(query.get('id'));
+    else if (query.get('ids')) {
+      const legacy = ReleasePackage.fromUrl(location.search);
+      record = await store.savePackage({ month: legacy.month, contractIds: legacy.ids });
+      history.replaceState(null, '', 'package.html?id=' + encodeURIComponent(record.id));
+    }
+  } catch (err) {
+    showNotice('Could not open this package: ' + Fmt.esc(err.message) + ' <a href="dashboard.html">Back to the packages</a>');
+    $('rows').innerHTML = ''; return;
+  }
+  if (!record) { location.href = 'dashboard.html'; return; }
+  await store.openPackageProject(record);   // Procore: load this package's project
+  const pkg = { id: record.id, month: record.month, ids: record.contractIds };
+  const [yy, mm] = pkg.month.split('-').map(Number);
+  const monthName = Fmt.MONTHS[mm - 1] + ' ' + yy;
+  $('title').textContent = 'Monthly Release Package – ' + ReleasePackage.describe(record);
+  document.title = 'Form 6 – ' + ReleasePackage.describe(record);
+  $('letter-date').value = Fmt.toISO(Fmt.today());
+  $('change-link').hidden = !editable;
+
+  let S = {}, items = [];
+  const letterDate = () => $('letter-date').value ? Fmt.parseISO($('letter-date').value) : Fmt.today();
+
+  async function load() {
+    const [profile, projects, contracts, releases, settings] = await Promise.all([
+      store.getProfile(), store.listProjects(), store.listContracts(), store.getReleases(), store.getSettings()]);
+    const who = store.sessionInfo && store.sessionInfo.user && store.sessionInfo.user.name;
+    if (!(profile.firstName || profile.lastName) && who && !who.includes('@')) {
+      const parts = who.trim().split(/\s+/);
+      Object.assign(profile, { firstName: parts.slice(0, -1).join(' ') || parts[0], lastName: parts.length > 1 ? parts[parts.length - 1] : '', nameFromProcore: true });
+    }
+    S = { profile, projects, contracts, releases, settings, projectById: Object.fromEntries(projects.map(p => [p.id, p])) };
+    items = ReleasePackage.items(contracts, pkg.month, pkg.ids, releases);
+    // Keep the saved package's trades and amounts current, so the dashboard shows the same figures.
+    const snap = ReleasePackage.snapshot(items);
+    if (editable && JSON.stringify(snap) !== JSON.stringify(record.items || [])) {
+      try { record = await store.updatePackage(pkg.id, { items: snap }); } catch (e) { /* shown next time */ }
+    } else {
+      try { record = await store.getPackage(pkg.id); } catch (e) {}
+    }
+  }
+  const projectOf = c => S.projectById[c.projectId] || {};
+  const project = () => (items[0] && projectOf(items[0].contract)) || S.projects[0] || {};
+  const valuesFor = i => Form6Model.formValues({ contract: i.contract, project: projectOf(i.contract), profile: S.profile, settings: S.settings,
+                                                 releases: S.releases, dueISO: i.dueISO, noticeDate: letterDate() });
+  const releasing = () => items.filter(i => i.holdback.amount > 0);
+
+  function renderMeta() {
+    const st = ReleasePackage.status(record);
+    const when = iso => new Date(iso).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' });
+    // Open / Closed: editors change it here (or on the Packages dashboard); view-only people see it.
+    const statusEl = editable
+      ? `<select class="status-pick s-${st.code}" id="pkg-status" aria-label="Status"><option value="open"${st.code === 'open' ? ' selected' : ''}>Open</option><option value="closed"${st.code === 'closed' ? ' selected' : ''}>Closed</option></select>`
+      : `<span class="badge b-${st.code}">${st.label}</span>`;
+    // Just when it was created and (if so) closed.
+    $('pkg-meta').innerHTML = statusEl +
+      `<span>Created ${when(record.createdAt)} by ${Fmt.esc(record.createdBy || '')}</span>` +
+      (record.closedAt ? `<span>Closed ${when(record.closedAt)} by ${Fmt.esc(record.closedBy || '')}</span>` : '');
+  }
+  $('pkg-meta').addEventListener('change', async e => {
+    if (e.target.id !== 'pkg-status') return;
+    e.target.disabled = true;
+    try { record = await store.updatePackage(pkg.id, { status: e.target.value }); }
+    catch (err) { showNotice('Could not change the status: ' + Fmt.esc(err.message)); }
+    renderMeta();
+  });
+  $('change-link').addEventListener('click', () => {
+    try { sessionStorage.setItem('form6:package-pick', JSON.stringify({ month: pkg.month, ids: pkg.ids })); } catch (e) {}
+  });
+
+  function render() {
+    const p = project();
+    renderMeta();
+    $('subtitle').textContent = [p.name, p.owner && 'Owner: ' + p.owner].filter(Boolean).join(' · ');
+
+    // checks
+    const missing = pkg.ids.length - items.length;
+    const checks = ReleasePackage.checks({ items, project: p, profile: S.profile });
+    if (missing > 0) checks.unshift({ level: 'warn', text: `${missing} picked contract${missing === 1 ? ' is' : 's are'} not in the current project and left out.` });
+    if (new Set(items.map(i => i.contract.projectId)).size > 1) checks.unshift({ level: 'error', text: 'The contracts come from more than one project – make one package per project.' });
+    // Only problems that stop the documents are shown (e.g. missing owner or lien details, set on the Setup page).
+    const errors = checks.filter(c => c.level === 'error');
+    $('checks').innerHTML = errors.map(c => `<li class="error">&#9888; ${Fmt.esc(c.text)}${/Setup page/.test(c.text) ? ' <a href="setup.html#projects-box" target="_blank" rel="noopener">Open Setup</a>' : ''}</li>`).join('');
+    $('checks').hidden = !errors.length;
+    const blocked = errors.length > 0;
+
+    // letter to the owner + Form 6, and the Form 6 for Daily Commercial News
+    const rel = releasing();
+    const total = rel.reduce((s, i) => s + i.holdback.amount, 0);
+    $('owner-meta').textContent = rel.length ? `${rel.length} trade${rel.length === 1 ? '' : 's'} · ${Fmt.money(total)} to release · one PDF` : 'No trades with holdback to release';
+    $('owner-preview').disabled = $('owner-pdf').disabled = !rel.length;
+    $('dcn-docx').disabled = $('dcn-pdf').disabled = !rel.length || blocked;
+    $('dcn-docx').title = $('dcn-pdf').title = blocked ? 'Fix the problems marked ⚠ above first' : '';
+
+    // trades
+    const inPkg = items.filter(i => i.holdback.amount > 0);   // contracts with nothing to release are not listed
+    $('rows').innerHTML = inPkg.length ? inPkg.map(i => {
+      const c = i.contract, id = Fmt.esc(c.id);
+      const t = i.totals;
+      const invLink = store.procoreInvoicesLink && store.procoreInvoicesLink(c);
+      return `<tr>
+        <td><div class="vendor">${Fmt.esc(c.contractor)}</div><div class="meta">${Fmt.esc([c.poNumber, c.title].filter(Boolean).join(' · '))}${
+          store.procoreLink && store.procoreLink(c) ? ` · <a href="${Fmt.esc(store.procoreLink(c))}" target="_blank" rel="noopener">Open in Procore &#8599;</a>` : ''}</div></td>
+        <td><b>${Fmt.shortDate(Fmt.parseISO(i.dueISO))}</b>${i.inMonth ? '' : '<div class="meta">Not in ' + Fmt.esc(monthName) + '</div>'}<div class="meta">Signed ${Fmt.shortDate(Fmt.parseISO(c.contractDate))}</div></td>
+        <td class="num">${invLink ? `<a class="amount-link" href="${Fmt.esc(invLink)}" target="_blank" rel="noopener" title="Open this contract's invoices in Procore">${Fmt.money(t.net)} &#8599;</a>` : `<b>${Fmt.money(t.net)}</b>`}${t.released ? `<div class="meta">Retained ${Fmt.money(t.retained)}<br>Released ${Fmt.money(t.released)}</div>` : ''}</td>
+        <td>${Fmt.shortDate(Form6Model.paymentDate(c, { due: Fmt.parseISO(i.dueISO) }, S.settings))}</td>
+        <td><div class="letter-btns">
+          <button class="small" data-act="pv-letter" data-id="${id}" title="Preview this trade's letter">Review</button>
+          <button class="small" data-act="dl-letter" data-id="${id}" title="Download this trade's letter (PDF)">Download</button></div></td>
+      </tr>`;
+    }).join('') + (inPkg.length ? `<tr class="total-row"><td colspan="2">Total · ${inPkg.length} trade${inPkg.length === 1 ? '' : 's'}</td>
+        <td class="num">${Fmt.money(Math.round(inPkg.reduce((s, i) => s + (Number(i.totals.net) || 0), 0) * 100) / 100)}</td><td></td>
+        <td><button class="small" id="letters-all" title="Download every trade letter (.zip)">Download all</button></td></tr>` : '') : `<tr><td colspan="5" class="empty">No contracts with holdback to release in this package. <a href="contracts.html">Pick contracts on the Contracts page.</a></td></tr>`;
+  }
+  // The owner and project details are set up per project on the Setup page; reload them when coming back to this tab.
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
+
+  const refresh = async () => {
+    try { await load(); render(); }
+    catch (err) { showNotice('Could not load the package: ' + Fmt.esc(err.message)); }
+  };
+
+  // ---------- documents ----------
+  // The letter to the owner with the Form 6 after it, as one PDF.
+  const ownerLetter = () => ReleasePackage.ownerWithForm6({ items, project: project(), profile: S.profile, settings: S.settings, letterDate: letterDate(), month: pkg.month });
+  const tradeLetter = i => LetterPdf.trade({ contract: i.contract, project: projectOf(i.contract), profile: S.profile, dueISO: i.dueISO, date: letterDate() });
+  const safe = s => Fmt.safeFileName(s || 'Untitled');
+
+  let pvDownload;
+  function preview(title, bytes, fileName) {
+    $('pv-title').textContent = title;
+    pvDownload = () => Fmt.download(bytes, fileName, PDF);
+    $('preview').showModal();
+    PdfPreview.show($('pv-frame'), bytes);
+  }
+  $('pv-close').addEventListener('click', () => $('preview').close());
+  $('pv-download').addEventListener('click', () => pvDownload && pvDownload());
+
+  const ownerName = () => `Owner Letter and Form 6 - ${safe(project().name)} - ${pkg.month}.pdf`;
+  $('owner-preview').addEventListener('click', async () => preview('Letter to the owner and Form 6', await ownerLetter(), ownerName()));
+  $('owner-pdf').addEventListener('click', async () => Fmt.download(await ownerLetter(), ownerName(), PDF));
+
+  // Publish to Daily Commercial News: one Form 6 for all the trades (names in the contractor field, the total holdback).
+  const form6Values = () => ReleasePackage.form6Values({ items, project: project(), profile: S.profile, settings: S.settings, noticeDate: letterDate() });
+  const form6Name = ext => `Form 6 - ${safe(project().name)} - ${pkg.month}.${ext}`;
+  const markDownloaded = async () => {
+    if (!editable || record.downloadedAt) return;
+    try { record = await store.updatePackage(pkg.id, { downloaded: true }); renderMeta(); } catch (e) { /* the download itself worked */ }
+  };
+  $('dcn-docx').addEventListener('click', async () => {
+    try { Fmt.download(await Form6Docx.build(loadTemplate(), form6Values()), form6Name('docx'), DOCX); markDownloaded(); }
+    catch (err) { showNotice('Could not build the Word form: ' + Fmt.esc(err.message)); }
+  });
+  $('dcn-pdf').addEventListener('click', () => { Fmt.download(Form6Pdf.build(form6Values()), form6Name('pdf'), PDF); markDownloaded(); });
+
+  $('rows').addEventListener('click', async e => {
+    if (e.target.id === 'letters-all') {   // every trade letter in one .zip
+      const btn = e.target; btn.disabled = true; btn.textContent = 'Preparing…';
+      try {
+        const files = await ReleasePackage.tradeLetterFiles({ items, project: project(), profile: S.profile, letterDate: letterDate() });
+        Fmt.download(Zip.build(files), `Trade Letters - ${safe(project().name)} - ${pkg.month}.zip`, 'application/zip');
+      } catch (err) { showNotice('Could not build the trade letters: ' + Fmt.esc(err.message)); }
+      finally { btn.disabled = false; btn.textContent = 'Download all'; }
+      return;
+    }
+    const btn = e.target.closest('button[data-act]'); if (!btn) return;
+    const i = items.find(x => x.contract.id === btn.dataset.id); if (!i) return;
+    const c = i.contract, fileName = `Trade Letter - ${safe(c.contractor)} - ${i.dueISO}.pdf`;
+    try {
+      switch (btn.dataset.act) {
+        case 'pv-letter': preview('Trade letter – ' + c.contractor, await tradeLetter(i), fileName); return;
+        case 'dl-letter': Fmt.download(await tradeLetter(i), fileName, PDF); return;
+      }
+    } catch (err) { showNotice(Fmt.esc(err.message)); }
+  });
+
+  $('letter-date').addEventListener('change', render);
+
+  // ---------- bookmark → Word attachment (same as the Contracts page) ----------
+  Form6Bridge.listen({
+    wantWord: () => S.settings.attachWord,
+    buildWord: values => Form6Docx.build(loadTemplate(), values),
+    onAttached: () => showNotice(notice.innerHTML + '<br><b>Word form attached</b> on the Form 6 tab.'),
+    onError: err => showNotice('Could not build the Word form: ' + Fmt.esc(err.message))
+  });
+  store.onChange(refresh);
+  await refresh();
+})();
+</script>
+</body>
+</html>

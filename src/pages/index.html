@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Annual Holdback Release</title>
+<!-- @css src/pages/base.css -->
+<style>
+  body { background: #fff; }
+  main.landing { min-height: 100vh; max-width: 380px; margin: 0 auto; padding: 24px 16px; box-sizing: border-box;
+                 display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
+  .landing img { height: 40px; width: auto; margin-bottom: 28px; }
+  .landing h1 { font-size: 22px; margin: 0 0 6px; letter-spacing: -.01em; }
+  .landing p.lead { margin: 0 0 24px; color: var(--muted); font-size: 14.5px; }
+  .landing .btn.primary { font-size: 15px; padding: 10px 22px; border-radius: 8px; }
+  .landing .note { margin-top: 12px; font-size: 12.5px; color: var(--muted); min-height: 1em; }
+  .landing .notice { margin-top: 20px; text-align: left; font-size: 13px; }
+</style>
+</head>
+<body>
+<main class="landing">
+  <img id="logo" alt="Podium Developments">
+  <h1>Annual Holdback Release</h1>
+  <p class="lead">Annual holdback release packages and Form 6, from Procore.</p>
+  <a class="btn primary" id="go" href="/auth/login?returnTo=/contracts.html">Sign in with Procore</a>
+  <div class="note" id="go-note"></div>
+  <div class="notice" id="notice" hidden></div>
+</main>
+
+<!-- @base64 letterhead-logo templates/letterhead-logo.png -->
+<script>
+(async () => {
+  const $ = id => document.getElementById(id);
+  $('logo').src = 'data:image/png;base64,' + $('letterhead-logo').textContent.trim();
+  const params = new URLSearchParams(location.search);
+  // Opened inside Procore (embedded app): the URL carries ?companyid=…&projectid=…, passed on to the app pages.
+  const context = new URLSearchParams([...params].filter(([k]) => k !== 'returnTo' && k !== 'signedOut')).toString();
+  const returnTo = /^\/[\w-]+\.html(\?[\w.%=&-]*)?$/.test(params.get('returnTo') || '') ? params.get('returnTo')
+    : '/contracts.html' + (context ? '?' + context : '');
+  let embedded = false;
+  try { embedded = window.top !== window.self; } catch (e) { embedded = true; }
+  // Shown in a frame (Procore): the embedded landing page signs in with a pop-up.
+  if (embedded && /^https?:$/.test(location.protocol)) { location.replace('/embedded.html' + location.search); return; }
+  if (params.has('signedOut')) {
+    $('notice').hidden = false;
+    $('notice').innerHTML = 'You are signed out, and the app\'s access to your Procore account was revoked. ' +
+      'You may still be signed in to Procore itself in this browser – to use another Procore account, sign out of Procore first.';
+  }
+
+  // Opened from disk: there is no server, so the app runs on this browser's storage.
+  if (!/^https?:$/.test(location.protocol)) { useApp('contracts.html', 'Open the app', 'Runs in this browser – no Procore connection.'); return; }
+  let s = null;
+  try { const r = await fetch('/api/session', { credentials: 'same-origin' }); if (r.ok) s = await r.json(); } catch (e) {}
+  if (!s || !s.procore) { useApp('/contracts.html', 'Open the app', 'Procore is not set up on this server – contracts are kept in this browser.'); return; }
+  if (s.signedIn) {
+    // Opened with a Procore company/project, go straight to the app.
+    if (context && !params.has('signedOut')) { location.replace(returnTo); return; }
+    useApp(returnTo, 'Open the app', 'Signed in as ' + (s.user && s.user.name || ''));
+  } else $('go').href = '/auth/login?returnTo=' + encodeURIComponent(returnTo);
+  function useApp(href, label, note) { $('go').href = href; $('go').textContent = label; $('go-note').textContent = note; }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "ontario-holdback-release-procore-addon",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tracks contract anniversaries and prepares Ontario Form 6 – Notice of Annual Release of Holdback, with contracts and holdback from Procore.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:ps": "powershell -ExecutionPolicy Bypass -File scripts/build.ps1",
+    "start": "node scripts/build.mjs && node --use-system-ca server/index.js",
+    "dev:fake": "node scripts/build.mjs && node scripts/dev-fake-procore.mjs",
+    "test": "node --test"
+  }
+}

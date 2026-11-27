@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Annual Holdback Release</title>
+<!-- @css src/pages/base.css -->
+<style>
+  body { background: #fff; }
+  main.landing { min-height: 100vh; max-width: 400px; margin: 0 auto; padding: 24px 16px; box-sizing: border-box;
+                 display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
+  .landing img { height: 40px; width: auto; margin-bottom: 28px; }
+  .landing h1 { font-size: 22px; margin: 0 0 6px; letter-spacing: -.01em; }
+  .landing p.lead { margin: 0 0 24px; color: var(--muted); font-size: 14.5px; }
+  .landing .btn.primary { font-size: 15px; padding: 10px 22px; border-radius: 8px; }
+  .landing .note { margin-top: 12px; font-size: 12.5px; color: var(--muted); min-height: 1em; }
+  .landing .alt { margin-top: 28px; font-size: 12.5px; color: var(--muted); }
+  .landing .notice { margin-top: 20px; text-align: left; font-size: 13px; }
+</style>
+</head>
+<body>
+<!--
+  Landing page for the app embedded in Procore (Full Screen app). Procore's External URL points here:
+    https://<app>/embedded.html?comapyid={{procore.company.id}}&projectid={{procore.project.id}}
+  (the plain landing page, /, also forwards here when it is shown in a frame).
+
+  Procore's sign-in page can't be shown inside Procore's iframe, so signing in happens in a pop-up window. When it
+  finishes, the pop-up posts a one-time code back to this page, which trades it for this frame's own session cookie
+  (POST /auth/handoff in server/app.js). Signed-in people go straight to the app, keeping the company/project query.
+-->
+<main class="landing">
+  <img id="logo" alt="Podium Developments">
+  <h1>Annual Holdback Release</h1>
+  <p class="lead">Annual holdback release packages and Form 6, from Procore.</p>
+  <button type="button" class="btn primary" id="go" disabled>Sign in with Procore</button>
+  <div class="note" id="go-note" role="status"></div>
+  <div class="notice" id="notice" hidden></div>
+  <div class="alt">Pop-ups blocked? <a id="new-tab" target="_blank" rel="noopener">Open the app in a new tab</a></div>
+</main>
+
+<!-- @base64 letterhead-logo templates/letterhead-logo.png -->
+<script>
+(async () => {
+  const $ = id => document.getElementById(id);
+  $('logo').src = 'data:image/png;base64,' + $('letterhead-logo').textContent.trim();
+  const params = new URLSearchParams(location.search);
+  // The company/project query from Procore (?companyid=…&projectid=…) goes on to the app pages, which select them.
+  const context = new URLSearchParams([...params].filter(([k]) => k !== 'returnTo' && k !== 'signedOut')).toString();
+  const returnTo = /^\/[\w-]+\.html(\?[\w.%=&-]*)?$/.test(params.get('returnTo') || '') ? params.get('returnTo')
+    : '/contracts.html' + (context ? '?' + context : '');
+  $('new-tab').href = '/' + (context ? '?' + context : '');
+  const note = text => { $('go-note').textContent = text; };
+
+  if (params.has('signedOut')) {
+    $('notice').hidden = false;
+    $('notice').textContent = 'You are signed out, and the app\'s access to your Procore account was revoked.';
+  }
+
+  let s = null;
+  try { const r = await fetch('/api/session', { credentials: 'same-origin' }); if (r.ok) s = await r.json(); } catch (e) {}
+  if (!s) { note('The app is not responding. Reload the page to try again.'); return; }
+  if (!s.procore) { location.replace(returnTo); return; }
+  if (s.signedIn && !params.has('signedOut')) { location.replace(returnTo); return; }
+
+  // ---------- pop-up sign-in ----------
+  let win = null, watch = null, done = false;
+  $('go').disabled = false;
+  $('go').addEventListener('click', () => {
+    // A second click brings the open window forward instead of starting over.
+    if (win && !win.closed) { win.focus(); return; }
+    // Must open straight from the click, or the browser blocks the pop-up.
+    win = window.open('/auth/login?popup=1', 'procore-sign-in', 'popup,width=560,height=700');
+    if (!win) { note('Your browser blocked the sign-in window. Allow pop-ups for this site, then try again.'); return; }
+    done = false;
+    note('Sign in with Procore in the pop-up window…');
+    clearInterval(watch);
+    watch = setInterval(() => {
+      if (!win.closed) return;
+      clearInterval(watch);
+      if (!done) note('The sign-in window was closed before signing in. Try again.');
+    }, 500);
+  });
+
+  window.addEventListener('message', async ev => {
+    // Only from this app's own sign-in window.
+    if (ev.origin !== location.origin || ev.source !== win || !ev.data || ev.data.type !== 'form6-sign-in') return;
+    done = true; clearInterval(watch);
+    try { win.close(); } catch (e) {}
+    note('Signing in…');
+    const r = await fetch('/auth/handoff', {
+      method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: ev.data.code })
+    }).catch(() => null);
+    if (r && r.ok) { location.replace(returnTo); return; }
+    done = false;
+    note('Sign-in did not complete. Try again.');
+  });
+})();
+</script>
+</body>
+</html>

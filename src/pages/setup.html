@@ -1,0 +1,154 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Form 6 – Setup</title>
+<!-- @css src/pages/base.css -->
+<style>
+  main { max-width: 780px; }
+  .save-row { display: flex; align-items: center; gap: 12px; margin: 4px 0 24px; }
+  .save-status { color: var(--muted); font-size: 13px; }
+  .save-status.dirty { color: var(--amber); font-weight: 600; }
+  .proj-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 10px; }
+  .proj-head .pname { font-weight: 600; }
+  #proj-box textarea { min-height: 52px; }
+  #proj-box .missing { border-color: var(--red); background: #fffafa; }
+  .b-ready { background: var(--ok-soft); color: var(--ok); }
+  .b-missing { background: #fee4e2; color: var(--red); }
+  .b-inactive { background: #eef0f3; color: #475467; }
+</style>
+</head>
+<body>
+<header class="app-banner"><div class="inner">
+  <a class="brand" href="index.html" title="Home"><img class="brand-logo" alt="Podium"><span>Annual Holdback Release</span></a>
+  <nav class="app-nav"><a href="contracts.html">Contracts</a><a href="dashboard.html">Packages</a><a href="setup.html" class="on">Setup</a></nav>
+  <div class="app-user" id="app-user" hidden><span class="avatar" id="app-avatar"></span><span id="app-user-name"></span><button type="button" id="app-signout">Sign out</button></div>
+</div></header>
+<main>
+  <h1>Setup</h1>
+
+  <form id="setup" autocomplete="off">
+    <fieldset id="profile-box"><legend>Letter Details</legend>
+      <div class="grid2">
+        <div class="field"><label for="firstName">First name</label><input id="firstName" data-profile="firstName"></div>
+        <div class="field"><label for="lastName">Last name</label><input id="lastName" data-profile="lastName"></div>
+        <div class="field"><label for="jobTitle">Title</label><input id="jobTitle" data-profile="jobTitle" placeholder="Project Manager"></div>
+      </div>
+    </fieldset>
+
+    <fieldset id="projects-box"><legend>Owner/Form 6 Details</legend>
+      <div id="proj-box"><p class="hint"><span class="spinner" role="status" aria-label="Loading"></span>Loading the project…</p></div>
+    </fieldset>
+
+    <div class="save-row">
+      <button type="submit" class="primary" id="save" disabled>Save</button>
+      <span class="save-status" id="status"></span>
+    </div>
+  </form>
+</main>
+
+<!-- @base64 letterhead-logo templates/letterhead-logo.png -->
+<!-- @js src/core/form6-fields.js -->
+<!-- @js src/core/format.js -->
+<!-- @js src/core/model.js -->
+<!-- @js src/core/local-store.js -->
+<!-- @js src/core/remote-store.js -->
+<!-- @js src/core/banner.js -->
+<script>
+(async () => {
+  const $ = id => document.getElementById(id);
+  const store = await DataSource.pick();
+  AppBanner.init(store);
+  const editable = AppBanner.canEdit(store);
+
+  // ---------- your details ----------
+  const profileInputs = [...document.querySelectorAll('[data-profile]')];
+  const profile = await store.getProfile();
+  profileInputs.forEach(el => el.value = profile[el.dataset.profile] || '');
+
+  // Nothing saves until Save is clicked; changes are flagged, and leaving with unsaved changes asks first.
+  let dirty = false;
+  const setStatus = (text, isDirty = false) => { $('status').textContent = text; $('status').classList.toggle('dirty', isDirty); };
+  const markDirty = () => { dirty = true; $('save').disabled = false; setStatus('Unsaved changes', true); };
+  window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+  $('profile-box').addEventListener('input', markDirty);
+
+  // No name saved yet: start with the signed-in Procore user's name (not saved until Save, and leaving doesn't ask).
+  const who = store.sessionInfo && store.sessionInfo.user && store.sessionInfo.user.name;
+  if (!$('firstName').value && !$('lastName').value && who && !who.includes('@')) {
+    const parts = who.trim().split(/\s+/);
+    $('firstName').value = parts.length > 1 ? parts.slice(0, -1).join(' ') : parts[0];
+    $('lastName').value = parts.length > 1 ? parts[parts.length - 1] : '';
+    $('save').disabled = false;
+    setStatus('Name filled in from your Procore account – click Save to keep it');
+  }
+
+  // ---------- the selected project: owner and lien details ----------
+  const PROJECT_FIELDS = [
+    { key: 'owner', label: 'Name of owner', required: true, placeholder: 'e.g. TEST Owner Holdings LP' },
+    { key: 'address', label: 'Project address', placeholder: 'e.g. 123 Test Street, Toronto, ON' },
+    { key: 'premises', label: 'Description of the premises', required: true, area: true, placeholder: 'e.g. TEST DATA – 123 Test Street, Toronto, Ontario. Construction of a 6-storey mixed-use building.' },
+    { key: 'lienPremises', label: 'A. Identification of premises for preservation of liens', required: true, area: true, placeholder: 'e.g. TEST DATA – PIN 01234-1234 (LT), Part of Lot 1, Plan 66M-1234' },
+    { key: 'lienOffice', label: 'B. Office to which claim for lien must be given', required: true, area: true, placeholder: 'e.g. TEST DATA – Land Registry Office, Toronto, Ontario' }
+  ];
+  const SHORT = { owner: 'owner', premises: 'premises', lienPremises: 'A', lienOffice: 'B' };
+  let project = null;
+  const missingOf = p => PROJECT_FIELDS.filter(f => f.required && !String(p[f.key] || '').trim()).map(f => SHORT[f.key]);
+  const statusHtml = p => (p.active === false ? '<span class="badge b-inactive">Inactive</span> ' : '') +
+    (missingOf(p).length ? `<span class="badge b-missing" title="Needed for the letters and Form 6">Missing: ${missingOf(p).join(', ')}</span>` : '<span class="badge b-ready">Ready</span>');
+  const fieldHtml = f => {
+    const id = 'pj-' + f.key, v = Fmt.esc(project[f.key] || '');
+    const attrs = `id="${id}" data-field="${f.key}" placeholder="${Fmt.esc(f.placeholder)}" ${editable ? '' : 'readonly'}`;
+    return `<div class="field"><label for="${id}">${f.label}${f.required ? ' *' : ''}</label>` +
+      (f.area ? `<textarea ${attrs}>${v}</textarea>` : `<input ${attrs} value="${v}">`) +
+      (f.hint ? `<div class="hint">${f.hint}</div>` : '') + '</div>';
+  };
+  const markMissing = () => document.querySelectorAll('#proj-box [data-field]').forEach(el =>
+    el.classList.toggle('missing', PROJECT_FIELDS.some(f => f.required && f.key === el.dataset.field) && !el.value.trim()));
+  function renderProject() {
+    const F = Object.fromEntries(PROJECT_FIELDS.map(f => [f.key, fieldHtml(f)]));
+    $('proj-box').innerHTML = `<div class="proj-head"><span class="pname">${Fmt.esc(project.label || project.name || 'Project')}</span><span id="proj-badges">${statusHtml(project)}</span></div>
+      <div class="grid2">${F.owner}${F.address}</div>${F.premises}<div class="grid2">${F.lienPremises}${F.lienOffice}</div>`;
+    markMissing();
+  }
+  try {
+    const selected = await store.getDefaultProject();   // the project chosen on the Contracts page (or opened from in Procore)
+    const all = await store.listCompanyProjects();
+    project = all.find(p => p.id === selected.id) || selected;
+    renderProject();
+  } catch (err) {
+    $('proj-box').innerHTML = `<p class="hint">${err.status === 409 ? 'Choose a Procore company and project on the <a href="contracts.html">Contracts</a> page first.' : 'Could not load the project: ' + Fmt.esc(err.message)}</p>`;
+  }
+  let projectDirty = false;
+  $('proj-box').addEventListener('input', e => {
+    const key = e.target.dataset.field; if (!key || !editable || !project) return;
+    project[key] = e.target.value;
+    $('proj-badges').innerHTML = statusHtml(project);
+    markMissing();
+    projectDirty = true; markDirty();
+  });
+
+  // ---------- Save: your details, and the project's details when they changed ----------
+  $('setup').addEventListener('submit', async e => {
+    e.preventDefault();
+    $('save').disabled = true; setStatus('Saving…');
+    try {
+      profileInputs.forEach(el => profile[el.dataset.profile] = el.value.trim());
+      await store.saveProfile(profile);
+      if (projectDirty && project && editable) {
+        const patch = { id: project.id };
+        PROJECT_FIELDS.forEach(f => { patch[f.key] = String(project[f.key] || '').trim(); });
+        await store.saveCompanyProject(patch);
+        projectDirty = false;
+      }
+      dirty = false;
+      setStatus('Saved ' + new Date().toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' }));
+    } catch (err) {
+      $('save').disabled = false;
+      setStatus('Not saved: ' + err.message, true);
+    }
+  });
+})();
+</script>
+</body>
+</html>

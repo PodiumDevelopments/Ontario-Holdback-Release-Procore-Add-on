@@ -1,0 +1,23 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "form6",
+      "runtimeExecutable": "C:\\Program Files\\nodejs\\node.exe",
+      "runtimeArgs": ["--use-system-ca", "server/index.js"],
+      "port": 3000
+    },
+    {
+      "name": "form6-fake-procore",
+      "runtimeExecutable": "C:\\Program Files\\nodejs\\node.exe",
+      "runtimeArgs": ["scripts/dev-fake-procore.mjs"],
+      "port": 3000
+    },
+    {
+      "name": "form6-fake-procore-viewer",
+      "runtimeExecutable": "C:\\Program Files\\nodejs\\node.exe",
+      "runtimeArgs": ["scripts/dev-fake-procore.mjs", "--viewer"],
+      "port": 3000
+    }
+  ]
+}
