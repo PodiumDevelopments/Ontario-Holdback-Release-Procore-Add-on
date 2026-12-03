@@ -42,8 +42,8 @@
 </head>
 <body>
 <header class="app-banner"><div class="inner">
-  <a class="brand" href="index.html" title="Home"><img class="brand-logo" alt="Podium"><span>Annual Holdback Release</span></a>
-  <nav class="app-nav"><a href="contracts.html">Contracts</a><a href="dashboard.html">Packages</a><a href="setup.html">Setup</a></nav>
+  <a class="brand" href="index.html" title="Home"><img class="brand-logo" alt="Podium"><span>HoldbackPro</span></a>
+  <nav class="app-nav"><a href="contracts.html">Contracts</a><a href="setup.html">Setup</a></nav>
   <div class="app-user" id="app-user" hidden><span class="avatar" id="app-avatar"></span><span id="app-user-name"></span><button type="button" id="app-signout">Sign out</button></div>
 </div></header>
 <main>
@@ -70,9 +70,22 @@
 
     <h2>Activity</h2>
     <div class="table-wrap"><table>
-      <thead><tr><th>User</th><th>Permission</th><th>Last active</th><th>Sign-ins</th><th class="num">Packages created</th><th>Last action</th></tr></thead>
+      <thead><tr><th>User</th><th>Permission</th><th>Last active</th><th>Sign-ins</th><th class="num">Form 6s published</th><th>Last action</th></tr></thead>
       <tbody id="rows"><tr><td colspan="6" class="empty"><span class="spinner" role="status" aria-label="Loading"></span>Loading users…</td></tr></tbody>
     </table></div>
+
+    <div id="signups-body" hidden>
+      <h2>Update Sign-ups</h2>
+      <div class="toolbar">
+        <span class="meta" id="signups-count"></span>
+        <span class="grow"></span>
+        <button type="button" class="link" id="signups-download">Download CSV</button>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Name</th><th>Company</th><th>Email</th><th>Signed up</th></tr></thead>
+        <tbody id="signups"></tbody>
+      </table></div>
+    </div>
   </div>
 </main>
 
@@ -166,7 +179,6 @@
   });
 
   // ---------- activity: who uses the app and what they did (read only) ----------
-  const monthName = ym => { const [y, m] = String(ym || '').split('-').map(Number); return m ? Fmt.MONTHS[m - 1] + ' ' + y : ''; };
   function renderPeople() {
     $('rows').innerHTML = data.users.length ? data.users.map(u => {
       const you = u.login && u.login === myLogin;
@@ -176,8 +188,8 @@
         <td>${tag(u.role)}<div class="meta">${u.fixedAdmin ? 'Server admin' : u.procoreTemplate ? Fmt.esc(u.procoreTemplate) : data.sync ? 'No company template' : ''}</div></td>
         <td>${ago(u.lastSeenAt)}${u.signedIn ? '' : '<div class="meta">Signed out</div>'}</td>
         <td>${u.signIns || '<span class="meta">—</span>'}${u.firstSignInAt ? `<div class="meta">First ${new Date(u.firstSignInAt).toLocaleDateString('en-CA', { year: 'numeric', month: 'short', day: 'numeric' })}</div>` : ''}</td>
-        <td class="num">${u.packagesCreated || '<span class="meta">—</span>'}</td>
-        <td>${la ? `${Fmt.esc(la.what)}<div class="meta">${Fmt.esc(monthName(la.month))}${la.projectName ? ' · ' + Fmt.esc(la.projectName) : ''} · ${when(la.at)}</div>` : '<span class="meta">—</span>'}</td>
+        <td class="num">${u.published || '<span class="meta">—</span>'}</td>
+        <td>${la ? `${Fmt.esc(la.what)}<div class="meta">${la.dueISO ? 'Anniversary ' + Fmt.esc(Fmt.shortDate(Fmt.parseISO(la.dueISO))) : ''}${la.projectName ? ' · ' + Fmt.esc(la.projectName) : ''} · ${when(la.at)}</div>` : '<span class="meta">—</span>'}</td>
       </tr>`;
     }).join('') : '<tr><td colspan="6" class="empty">No users yet.</td></tr>';
   }
@@ -199,6 +211,28 @@
   window.addEventListener('beforeunload', e => { if (draft && data && data.access && rulesChanged()) e.preventDefault(); });
 
   try { await load(false); } catch (err) { $('rules').innerHTML = ''; $('rows').innerHTML = ''; showNotice('Could not load the users: ' + Fmt.esc(err.message)); }
+
+  // ---------- update sign-ups from the landing page (server admins only; hidden for everyone else) ----------
+  let signups = null;
+  try { signups = await store.api('GET', '/api/admin/signups'); } catch (err) { signups = null; }
+  if (Array.isArray(signups)) {
+    $('signups-body').hidden = false;
+    $('signups-count').textContent = signups.length + (signups.length === 1 ? ' person' : ' people');
+    $('signups-download').hidden = !signups.length;
+    $('signups').innerHTML = signups.length ? signups.map(s => `<tr><td>${Fmt.esc(s.name)}</td><td>${Fmt.esc(s.company) || '<span class="meta">—</span>'}</td>
+      <td>${Fmt.esc(s.email)}</td><td>${when(s.createdAt)}</td></tr>`).join('') : '<tr><td colspan="4" class="empty">No sign-ups yet.</td></tr>';
+    $('signups-download').addEventListener('click', () => {
+      // Quote every cell; a leading = + - @ is prefixed so spreadsheets don't run it as a formula.
+      const cell = v => '"' + String(v || '').replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"';
+      const csv = [['Name', 'Company', 'Email', 'Signed up'], ...signups.map(s => [s.name, s.company, s.email, s.createdAt])]
+        .map(r => r.map(cell).join(',')).join('\r\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = 'holdbackpro-update-signups.csv';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    });
+  }
 })();
 </script>
 </body>

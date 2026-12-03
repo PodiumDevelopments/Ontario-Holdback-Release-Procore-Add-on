@@ -1,6 +1,6 @@
 # Building a new Podium tool on this template
 
-This app (Annual Holdback Release) is the reference for how Podium builds internal tools on top of Procore. This guide is for the next agent or developer starting a new tool: what to copy, how the pieces connect, the rules that keep it simple, and the traps we already fell into.
+This app (HoldbackPro) is the reference for how Podium builds internal tools on top of Procore. This guide is for the next agent or developer starting a new tool: what to copy, how the pieces connect, the rules that keep it simple, and the traps we already fell into.
 
 Read this first, then skim `server/app.js`, `src/core/remote-store.js` and one page (`src/pages/contracts.html`). That's the whole pattern.
 
@@ -10,7 +10,7 @@ Read this first, then skim `server/app.js`, `src/core/remote-store.js` and one p
 
 - **Small Node server, no npm dependencies.** `node:http`, `fetch`, `node:crypto`, `node --test`. Node 22 or later (`process.loadEnvFile`, `--use-system-ca`). `package.json` has no `dependencies` on purpose; keep it that way unless something is truly unavoidable.
 - **Plain HTML pages, no framework.** Each page is one `.html` file in `src/pages/` with an inline `<script>`. A build step inlines shared CSS and JS into self-contained files in `dist/`, which the server serves.
-- **Procore is the source of truth.** People sign in with their Procore account. The server calls the Procore API with *that person's* token, so they see only what Procore lets them see. Our own data (packages, settings, access rules) is small and lives in one JSON file.
+- **Procore is the source of truth.** People sign in with their Procore account. The server calls the Procore API with *that person's* token, so they see only what Procore lets them see. Our own data (release tracking, settings, access rules) is small and lives in one JSON file.
 - **Runs standalone or embedded in Procore.** The same pages work in a normal tab and inside Procore as an embedded Full Screen app (company and project come from the URL).
 - **Permissions come from Procore.** Each person's app permission follows their Procore **company permission template**, mapped on an Admin page. No separate user management.
 
@@ -26,10 +26,10 @@ Browser page ──fetch /api/*──▶ server/app.js ──ProcoreClient(user'
 ## 2. Starting a new tool
 
 1. **Copy the repo** and delete what is specific to holdback:
-   - Delete: `src/documents/*` (Form 6, letters), `src/bookmarklet/`, `src/core/form6-fields.js`, `form-bridge.js`, `package.js`, `model.js` (keep the idea, rewrite for your domain), `templates/`, the holdback tests.
+   - Delete: `src/documents/*` (Form 6, letters), `src/bookmarklet/`, `src/core/form6-fields.js`, `form-bridge.js`, `model.js` (keep the idea, rewrite for your domain), `templates/`, the holdback tests.
    - Keep as-is: `server/config.js`, `server/crypto.js`, `server/db.js`, `server/procore/client.js`, `server/procore/oauth.js`, `src/core/format.js`, `src/core/banner.js`, `src/pages/base.css`, `scripts/build.mjs`, `index.html`, `embedded.html`, `admin.html`.
    - Adapt: `server/app.js` (keep sessions, auth, permissions, admin and the request pipeline; replace the domain routes), `server/procore/sync.js` (your Procore reads and mapping), `src/core/remote-store.js` and `local-store.js` (your data methods), `scripts/dev-fake-procore.mjs` (your fake data).
-2. **Rename** the app name in the banner (`<span>Annual Holdback Release</span>` in every page), the page `<title>`s, and the no-access message in `server/app.js` and `remote-store.js`.
+2. **Rename** the app name in the banner (`<span>HoldbackPro</span>` in every page), the page `<title>`s, and the no-access message in `server/app.js` and `remote-store.js`.
 3. **Register a Procore app** (see section 3) and fill `.env` from `.env.example`.
 4. **Build the first page** by copying `contracts.html`: banner markup, the includes, then your script.
 5. **Run it against the fake Procore** (`npm run dev:fake`), then against real Procore (`npm start`).
@@ -130,7 +130,7 @@ The **Admin page** (`admin.html`) is reusable as-is: the template → permission
 ```
 
 - **Build directives** (`scripts/build.mjs`): `<!-- @css path -->`, `<!-- @js path -->`, `<!-- @text id path -->`, `<!-- @base64 id path -->` are replaced with the file contents. Output goes to `dist/`. Run `npm run build` after every page change; `npm start` builds first.
-- **Data access** only through the store (`store.listContracts()`, `store.savePackage()`, …). `RemoteStore` calls `/api/*`; `LocalStore` implements the same methods on `localStorage`, so pages also work opened from disk with no server. Add a method to both when you add one.
+- **Data access** only through the store (`store.listContracts()`, `store.updateRelease()`, …). `RemoteStore` calls `/api/*`; `LocalStore` implements the same methods on `localStorage`, so pages also work opened from disk with no server. Add a method to both when you add one.
 - **Shared helpers:** `Fmt` (`format.js`) for dates, money, escaping (`Fmt.esc` — escape everything you put in `innerHTML`), file names and downloads.
 - **Documents** are generated in the browser with no libraries: PDFs (`letters-pdf.js`, `form6-pdf.js`), Word by filling a template (`form6-docx.js`), zips (`zip.js`), joining our own PDFs (`pdf-merge.js`). Reuse these patterns before reaching for a library.
 - **Styling:** `base.css` has the Podium/Procore orange tokens, banner, tables, badges, notices, fields. Page-specific CSS goes in the page's `<style>`.
@@ -142,9 +142,9 @@ The **Admin page** (`admin.html`) is reusable as-is: the template → permission
 These came from many rounds of feedback on this app. Follow them by default.
 
 - **Keep text to a minimum.** No intro paragraphs, explainer sentences, field hints or help cards. Labels and headings only. Show a message only when something needs action (an error, or "No rules saved yet").
-- **Headings in Title Case** ("Package Processing", "Letter Details").
-- **Short, task-named pages.** This app: *Contract Selection* → *Package Processing* → a package page with numbered steps (1. Trade Letters, 2. Owner Letter, 3. Publication). Steps are boxes with a heading; no step pills or progress widgets.
-- **Create, then land on the list.** After creating something, go to its dashboard with a green one-time notice ("Package created … Open it") and highlight the new row.
+- **Headings in Title Case** ("Contract Selection", "Publisher Details").
+- **Short, task-named pages.** This app: *Contract Selection* (each contract's Form 6 and Published mark on its row) and *Setup*. Sections are boxes with a heading; no step pills or progress widgets.
+- **Act where the list is.** Per-row actions (Review, Download, a mark) beat separate pages for each item.
 - **Simple statuses the user controls.** Open / Closed, changeable from the table *and* the detail page. No computed multi-stage statuses.
 - **Explicit Save buttons** for settings forms (with "Unsaved changes" and a leave-page warning), not autosave.
 - **Buttons, not links, for actions.** Each document row gets **Review** (preview) and **Download**; lists get a **Download all**. Totals rows on money tables.
@@ -158,7 +158,7 @@ These came from many rounds of feedback on this app. Follow them by default.
 ## 8. Testing
 
 - `npm test` runs `node --test`. `test/server.test.js` is the model: it starts a **fake Procore** (a small `node:http` server with canned responses) and the real app against it, then drives sign-in, selection, sync, permissions and the data API end to end with `fetch`. Copy it and swap in your endpoints.
-- Pure logic (mapping, business rules) gets unit tests in its own file (`sync.test.js`, `holdback.test.js`), loading browser modules with `vm` where needed (`package.test.js`).
+- Pure logic (mapping, business rules) gets unit tests in its own file (`sync.test.js`, `holdback.test.js`), loading browser modules with `vm` where needed (`holdback.test.js`).
 - `npm run dev:fake` runs the full app against `scripts/dev-fake-procore.mjs` with TEST data — use it to click through pages without touching real Procore. Keep its fake endpoints in step with the real ones you call.
 - Test data is always visibly fake ("TEST …").
 
@@ -170,6 +170,7 @@ These came from many rounds of feedback on this app. Follow them by default.
 - Environment: everything in `.env.example`, with `APP_URL` = the Render URL, production Procore URLs, a 32+ character `SESSION_SECRET`, `ADMIN_EMAILS`, `ALLOWED_EMAIL_DOMAINS`.
 - **Add a persistent disk and set `DATA_DIR` to its mount path** (e.g. `/var/data`). Without it, `db.json` — sessions, tokens, rules, records — is wiped on every deploy. The server logs `Data file: …` at startup and warns if `DATA_DIR` is unset on Render.
 - Register the Render callback URL in the Procore app, and use the Render URL in the embedded-app config.
+- **Landing page only (before launch):** set `SIGN_IN=off`. Only the landing page and its sign-up form are served; the sign-in button is hidden, app pages and `/auth/*` go to the landing page, and the data API is closed. Procore credentials and `SESSION_SECRET` aren't needed in this mode. Remove it to open the app.
 - `db.json` is fine for one server and a few dozen users. Move to a real database before running more than one instance.
 
 ---

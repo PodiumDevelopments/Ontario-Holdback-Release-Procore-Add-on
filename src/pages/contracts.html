@@ -55,14 +55,19 @@
     .pc-bar label { flex: 1; } .pc-bar select { width: auto; flex: 1; }
   }
 
-  .pkg-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; background: var(--accent-row); border: 1px solid #f5d9c8;
-             border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; }
-  .pkg-bar label { font-weight: 600; display: flex; align-items: center; gap: 8px; }
-  .pkg-bar input[type=month] { font: inherit; font-weight: 400; padding: 4px 6px; border: 1px solid var(--line); border-radius: 5px; background: #fff; }
-  .pkg-bar .grow { flex: 1; }
-  th.pick, td.pick { width: 28px; padding-right: 0; text-transform: none; }
-  td.pick input, th.pick input { width: 16px; height: 16px; margin-top: 2px; }
-  tr.picked td { background: #fff7f1; }
+  /* Form 6 for the contract's current anniversary */
+  td.f6 { min-width: 230px; }
+  .f6-btns { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+  .f6-btns button { padding: 3px 8px; font-size: 12.5px; }
+  .f6-pub { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .f6-pub input { width: 15px; height: 15px; margin: 0; }
+  .f6-pub.on { color: var(--ok); }
+  .late { color: var(--red); font-weight: 600; }
+  .checks { list-style: none; margin: 0 0 12px; padding: 0; }
+  .checks li { padding: 6px 10px; border-radius: 6px; margin-bottom: 6px; font-size: 14px; background: #fdecec; color: var(--red); }
+  dialog#preview { width: min(900px, 96vw); height: 94vh; overflow: hidden; }
+  dialog#preview[open] { display: flex; flex-direction: column; }
+  dialog#preview iframe { flex: 1; border: 0; width: 100%; background: #e9ebef; }
   tr.month-row td { background: #f4f5f7; font-weight: 700; font-size: 13px; padding: 7px 12px; color: var(--ink); border-left: 0; border-right: 0; }
 
   dialog#edit { width: min(640px, 96vw); }
@@ -71,8 +76,8 @@
 </head>
 <body>
 <header class="app-banner"><div class="inner">
-  <a class="brand" href="index.html" title="Home"><img class="brand-logo" alt="Podium"><span>Annual Holdback Release</span></a>
-  <nav class="app-nav"><a href="contracts.html" class="on">Contracts</a><a href="dashboard.html">Packages</a><a href="setup.html">Setup</a></nav>
+  <a class="brand" href="index.html" title="Home"><img class="brand-logo" alt="Podium"><span>HoldbackPro</span></a>
+  <nav class="app-nav"><a href="contracts.html" class="on">Contracts</a><a href="setup.html">Setup</a></nav>
   <div class="pc-bar" id="pc-bar" hidden>
     <label>Company <select id="pc-company" title="Procore company"><option value="">Loading…</option></select></label>
     <label>Project <select id="pc-project" title="Procore project" disabled><option value="">Choose a company first</option></select></label>
@@ -83,15 +88,7 @@
   <h1>Contract Selection</h1>
 
   <div class="notice" id="notice" hidden></div>
-
-  <div class="pkg-bar">
-    <label title="A monthly package covers the anniversaries in one month">Monthly package for <input type="month" id="pkg-month" min="2027-01"></label>
-    <button type="button" class="link" id="pkg-pick">Select this month's anniversaries</button>
-    <button type="button" class="link" id="pkg-clear">Clear</button>
-    <span class="grow"></span>
-    <span id="pkg-count" class="meta"></span>
-    <button class="primary" id="pkg-review" disabled>Create package</button>
-  </div>
+  <ul class="checks" id="checks" hidden></ul>
 
   <div class="toolbar">
     <button class="primary" id="add">+ Add contract</button>
@@ -99,9 +96,10 @@
 
   <table>
     <thead>
-      <tr><th class="pick" rowspan="2"></th><th rowspan="2">Vendor</th><th rowspan="2">Anniversary</th>
+      <tr><th rowspan="2">Vendor</th><th rowspan="2">Anniversary</th>
           <th class="num" rowspan="2">Contract value</th>
-          <th class="hb-group" colspan="3">Holdback to date</th></tr>
+          <th class="hb-group" colspan="3">Holdback to date</th>
+          <th rowspan="2">Form 6</th></tr>
       <tr><th class="num hb-first" title="All holdback ever withheld, including what has been released">Retained</th><th class="num">Released</th><th class="num hb-last" title="Holdback held today: retained less released">Net held</th></tr>
     </thead>
     <tbody id="rows"><tr><td colspan="7" class="empty"><span class="spinner" role="status" aria-label="Loading"></span>Loading contracts…</td></tr></tbody>
@@ -126,7 +124,7 @@
       </div>
       <div class="field"><label for="f-paymentDate">Intended payment date</label><input id="f-paymentDate" type="date"><div class="hint" id="h-paymentDate">Empty = anniversary + 60 days.</div></div>
       <div class="field"><label for="f-additionalInfo">Additional information about the holdback</label><textarea id="f-additionalInfo" placeholder="Empty = &quot;Annual release of holdback for the contract year ending (anniversary).&quot;"></textarea></div>
-      <p class="hint"><b>Overrides</b> – leave empty to use the owner and project details from the monthly package review.</p>
+      <p class="hint"><b>Overrides</b> – leave empty to use the project's details from Setup.</p>
       <div class="field"><label for="f-owner">Owner</label><input id="f-owner"></div>
       <div class="field"><label for="f-premises">Description of the premises</label><textarea id="f-premises"></textarea></div>
       <div class="field"><label for="f-lienPremises">A. Identification of premises for preservation of liens</label><textarea id="f-lienPremises"></textarea></div>
@@ -140,6 +138,15 @@
   </form>
 </dialog>
 
+<dialog id="preview">
+  <div class="dlg-head">
+    <div><b id="pv-title">Preview</b></div>
+    <div class="dlg-actions" style="display:flex;gap:8px"><button type="button" id="pv-download">Download</button><button type="button" id="pv-close">Close</button></div>
+  </div>
+  <iframe id="pv-frame" title="Document preview"></iframe>
+</dialog>
+
+<!-- @base64 docx-template templates/form6-ca-6-e-2025-11.docx -->
 <!-- @base64 letterhead-logo templates/letterhead-logo.png -->
 <!-- @js src/core/form6-fields.js -->
 <!-- @js src/core/format.js -->
@@ -147,14 +154,17 @@
 <!-- @js src/core/local-store.js -->
 <!-- @js src/core/remote-store.js -->
 <!-- @js src/core/banner.js -->
-<!-- @js src/core/package.js -->
+<!-- @js src/core/form-bridge.js -->
+<!-- @js src/documents/form6-docx.js -->
+<!-- @js src/documents/form6-pdf.js -->
+<!-- @js src/core/pdf-preview.js -->
 <script>
 (async () => {
   const $ = id => document.getElementById(id);
   const store = await DataSource.pick();
   AppBanner.init(store);
   const remote = !!store.remote;
-  const editable = AppBanner.canEdit(store);   // view-only people can browse but not create packages or change contracts
+  const editable = AppBanner.canEdit(store);   // view-only people can browse and download, but not mark Form 6s published or change contracts
   if (remote) {
     ['add', 'samples-wrap', 'foot-local'].forEach(id => $(id).hidden = true);
     $('foot-remote').hidden = false;
@@ -166,6 +176,12 @@
   async function load() {
     const [profile, projects, contracts, releases, settings] = await Promise.all([
       store.getProfile(), store.listProjects(), store.listContracts(), store.getReleases(), store.getSettings()]);
+    // No name saved on the Setup page: Form 6 uses the signed-in Procore user's name.
+    const who = store.sessionInfo && store.sessionInfo.user && store.sessionInfo.user.name;
+    if (!(profile.firstName || profile.lastName) && who && !who.includes('@')) {
+      const parts = who.trim().split(/\s+/);
+      Object.assign(profile, { firstName: parts.slice(0, -1).join(' ') || parts[0], lastName: parts.length > 1 ? parts[parts.length - 1] : '' });
+    }
     S = { profile, projects, contracts, releases, settings, projectById: Object.fromEntries(projects.map(p => [p.id, p])) };
     if (remote) {
       const at = store.lastSyncedAt();
@@ -180,119 +196,126 @@
 
   // ---------- render ----------
   const todayISO = () => Fmt.toISO(Fmt.today());
-  /** A package month ('YYYY-MM'), or this month, but never before the rule starts (January 2027). */
-  const firstMonth = ym => [ym || todayISO().slice(0, 7), Form6Model.PUBLISH_START.slice(0, 7)].sort().pop();
   const moneyOrDash = v => v == null || v === '' ? '<span class="meta">—</span>' : Fmt.money(v);
   /** Contracts listed on the page: those with retainage (or not known yet). Contracts with no retainage are left out. */
   const listed = () => (S.contracts || []).filter(c => Form6Model.retainage(c).enabled !== false);
   const amount = v => Number(v) ? Fmt.money(v) : '<span class="zero">' + Fmt.money(0) + '</span>';
+  /** What stops a contract's Form 6: the owner, or both lien details (A and B), missing on the contract and its project. */
+  function blockers(c) {
+    const p = projectOf(c), has = k => !!String(c[k] || p[k] || '').trim();
+    return [!has('owner') && 'owner', !(has('lienPremises') || has('lienOffice')) && 'lien details (A or B)'].filter(Boolean);
+  }
 
   function render() {
-    // Order: anniversaries from the list's first month on, wrapping round the year.
-    const fromMonth = firstMonth(listFrom);   // the list starts at this month (ticking a month's box doesn't move it)
-    const rows = listed().map(c => ({ c, cy: Form6Model.cycle(c, S.releases), next: Form6Model.anniversaryFrom(c, fromMonth) }))
-      .sort((a, b) => a.next.localeCompare(b.next) || a.c.contractor.localeCompare(b.c.contractor));
+    // Order: each contract's current anniversary (the one its Form 6 is for), oldest first, grouped by month.
+    const rows = listed().map(c => ({ c, cy: Form6Model.cycle(c, S.releases) }))
+      .sort((a, b) => a.cy.dueISO.localeCompare(b.cy.dueISO) || a.c.contractor.localeCompare(b.c.contractor));
     const multiProject = S.projects.length > 1;
-    const shown = rows;
-    lastShown = shown.map(r => ({ id: r.c.id, group: r.next.slice(0, 7) }));
     let lastGroup = '';
-    $('rows').innerHTML = shown.length ? shown.map(({ c, cy, next }) => {
-      const group = next.slice(0, 7);
+    $('rows').innerHTML = rows.length ? rows.map(({ c, cy }) => {
+      const group = cy.dueISO.slice(0, 7);
       const groupRow = group === lastGroup ? '' : (() => {
         lastGroup = group;
         const [gy, gm] = group.split('-').map(Number);
-        const n = shown.filter(r => r.next.startsWith(group)).length;
-        return `<tr class="month-row"><td class="pick"><input type="checkbox" data-pick-month="${group}" title="Select all ${Fmt.MONTHS[gm - 1]} ${gy} contracts"></td><td colspan="6">${Fmt.MONTHS[gm - 1]} ${gy} anniversaries <span class="meta">· ${n} contract${n === 1 ? '' : 's'}</span></td></tr>`;
+        const n = rows.filter(r => r.cy.dueISO.startsWith(group)).length;
+        return `<tr class="month-row"><td colspan="7">${Fmt.MONTHS[gm - 1]} ${gy} anniversaries <span class="meta">· ${n} contract${n === 1 ? '' : 's'}</span></td></tr>`;
       })();
       const id = Fmt.esc(c.id);
       const link = store.procoreLink && store.procoreLink(c);
       const meta = [c.poNumber, multiProject && projectOf(c).name].filter(Boolean).map(Fmt.esc)
         .concat(link ? [`<a href="${Fmt.esc(link)}" target="_blank" rel="noopener" title="Open this contract in Procore">Open in Procore &#8599;</a>`] : c.source === 'procore' ? ['Synced from Procore'] : []).join(' · ');
-      const ann = Form6Model.anniversaryInMonth(c, $('pkg-month').value);
       const toDate = Form6Model.holdbackTotals(c, todayISO());
-      return groupRow + `<tr class="${cy.inWindow ? 'window' : ''} ${picked.has(c.id) ? 'picked' : ''}">
-        <td class="pick"><input type="checkbox" data-pick="${id}" ${picked.has(c.id) ? 'checked' : ''} title="${ann ? 'Anniversary ' + Fmt.esc(Fmt.shortDate(Fmt.parseISO(ann))) + ' – in this package month' : 'Include in the package'}"></td>
+      return groupRow + `<tr class="${cy.inWindow ? 'window' : ''}">
         <td><button class="link vendor" data-act="edit" data-id="${id}" title="Edit this contract">${Fmt.esc(c.contractor)}</button><div class="meta">${meta}</div></td>
-        <td class="when">${next === cy.dueISO
-          ? `<b>${Fmt.shortDate(cy.due)}</b><div class="meta">Pay ${Fmt.shortDate(Form6Model.paymentDate(c, cy, S.settings))}</div>`
-          : `<b>${Fmt.shortDate(Fmt.parseISO(next))}</b><div class="meta">Current: ${Fmt.shortDate(cy.due)}</div>`}
+        <td class="when"><b>${Fmt.shortDate(cy.due)}</b><div class="meta">Pay ${Fmt.shortDate(Form6Model.paymentDate(c, cy, S.settings))}</div>
           <div class="meta">Signed ${Fmt.shortDate(Fmt.parseISO(c.contractDate))}</div></td>
         <td class="num">${moneyOrDash(c.contractValue)}</td>
         <td class="num hb-first">${amount(toDate.retained)}</td>
         <td class="num">${amount(toDate.released)}</td>
         <td class="num hb-last"><b>${amount(toDate.net)}</b></td>
+        <td class="f6">${form6Cell(c, cy)}</td>
       </tr>`;
     }).join('') : `<tr><td colspan="7" class="empty">No contracts to show.</td></tr>`;
-    updatePkgBar();
+
+    // One line for contracts whose Form 6 can't be made yet (details are set per project on the Setup page).
+    const blocked = rows.filter(r => blockers(r.c).length);
+    const missing = [...new Set(blocked.flatMap(r => blockers(r.c)))];
+    $('checks').innerHTML = blocked.length ? `<li>&#9888; Form 6 needs the ${missing.join(' and ')} – set ${missing.length === 1 ? 'it' : 'them'} on <a href="setup.html#projects-box">Setup</a>.</li>` : '';
+    $('checks').hidden = !blocked.length;
   }
 
-  // ---------- monthly package: pick contracts, then review on package.html ----------
-  const PKG_KEY = 'form6:package-pick';
-  let picked = new Set(), lastShown = [], pickInitialised = false;
-  let listFrom = '';   // where the month list starts: this month, or the month picked in 'Monthly package for'
-  const known = () => [...picked].filter(id => listed().some(c => c.id === id));
-  function savePick() {
-    try { sessionStorage.setItem(PKG_KEY, JSON.stringify({ month: $('pkg-month').value, ids: [...picked] })); } catch (e) {}
+  /** The Form 6 for the contract's current anniversary: holdback, deadline, documents and the Published mark. */
+  function form6Cell(c, cy) {
+    const id = Fmt.esc(c.id), h = holdbackOf(c, cy), why = blockers(c);
+    const published = cy.release.processedAt || cy.release.releasedAt;
+    const state = published
+      ? `<span class="meta">Published ${Fmt.shortDate(new Date(published))}${cy.release.by ? ' by ' + Fmt.esc(cy.release.by) : ''}</span>`
+      : `<span class="${cy.publishDaysLeft < 0 ? 'late' : 'meta'}">Publish by ${Fmt.shortDate(cy.publishBy)}</span>`;
+    const dis = why.length ? ` disabled title="Needs the ${Fmt.esc(why.join(' and '))} – see Setup"` : '';
+    const mark = editable
+      ? `<label class="f6-pub${published ? ' on' : ''}"><input type="checkbox" data-publish="${id}" ${published ? 'checked' : ''}>Published</label>`
+      : '';
+    return `<div><b>${Fmt.money(h.amount)}</b> ${state}</div>
+      <div class="f6-btns">
+        <button type="button" data-act="review" data-id="${id}"${dis}>Review</button>
+        <button type="button" data-act="pdf" data-id="${id}"${dis}>Download PDF</button>
+        <button type="button" data-act="word" data-id="${id}"${dis}>Download Word</button>
+        <button type="button" data-act="cc" data-id="${id}"${dis || ' title="Opens the ConstructConnect Form 6 page: click the Prefill Form 6 bookmark there"'}>Fill ConstructConnect Form</button>
+      </div>${mark}`;
   }
-  /** Default selection: this month's anniversaries. */
-  function pickMonth() {
-    picked = new Set(listed().filter(c => Form6Model.anniversaryInMonth(c, $('pkg-month').value)).map(c => c.id));
-    savePick();
-  }
-  function updatePkgBar() {
-    const n = known().length;
-    $('pkg-count').textContent = !editable ? 'View only – an admin can give you access to create packages'
-      : n ? `${n} contract${n === 1 ? '' : 's'} selected` : 'No contracts selected';
-    $('pkg-review').disabled = !n || !editable;
-    $('pkg-review').hidden = !editable;
-    // Each month's checkbox is ticked when all its contracts are selected, part-ticked when some are.
-    $('rows').querySelectorAll('[data-pick-month]').forEach(box => {
-      const ids = monthIds(box.dataset.pickMonth), n = ids.filter(id => picked.has(id)).length;
-      box.checked = n > 0 && n === ids.length;
-      box.indeterminate = n > 0 && n < ids.length;
-    });
-  }
-  const monthIds = group => lastShown.filter(r => r.group === group).map(r => r.id);
-  /** First load: restore this tab's selection, or start with this month's anniversaries. */
-  function initPick() {
-    if (pickInitialised || !S.contracts) return;
-    pickInitialised = true;
-    let saved = null;
-    try { saved = JSON.parse(sessionStorage.getItem(PKG_KEY)); } catch (e) {}
-    $('pkg-month').value = firstMonth(saved && saved.month);
-    // A selection saved while catch-up releases existed starts afresh with this month's anniversaries.
-    // (Or one for a month before the rule starts.)
-    if (saved && Array.isArray(saved.ids) && saved.kind !== 'catchup' && saved.month === $('pkg-month').value) picked = new Set(saved.ids); else pickMonth();
-  }
-  $('pkg-month').addEventListener('change', () => { listFrom = $('pkg-month').value; pickMonth(); render(); });
-  $('pkg-pick').addEventListener('click', () => { pickMonth(); render(); });
-  $('pkg-clear').addEventListener('click', () => { picked.clear(); savePick(); render(); });
-  $('rows').addEventListener('change', e => {
-    const group = e.target.dataset && e.target.dataset.pickMonth;
-    if (group) {
-      // Ticking a month also makes it the package month; the selection and the list order stay as they are.
-      if (e.target.checked) $('pkg-month').value = firstMonth(group);
-      monthIds(group).forEach(id => e.target.checked ? picked.add(id) : picked.delete(id)); savePick(); render(); return;
+
+  // ---------- Form 6 per contract and anniversary ----------
+  const PDF = 'application/pdf', DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  const loadTemplate = () => Uint8Array.from(atob($('docx-template').textContent.trim()), c => c.charCodeAt(0));
+  const valuesFor = (c, cy) => Form6Model.formValues({ contract: c, project: projectOf(c), profile: S.profile, settings: S.settings,
+                                                       releases: S.releases, dueISO: cy.dueISO, noticeDate: Fmt.today() });
+  const fileName = (c, cy, ext) => `Form 6 - ${Fmt.safeFileName(c.contractor || 'Untitled')} - ${cy.dueISO}.${ext}`;
+
+  let pvDownload = null;
+  $('pv-close').addEventListener('click', () => $('preview').close());
+  $('pv-download').addEventListener('click', () => pvDownload && pvDownload());
+
+  async function form6Action(act, c) {
+    const cy = Form6Model.cycle(c, S.releases), values = valuesFor(c, cy);
+    switch (act) {
+      case 'review': {
+        const bytes = Form6Pdf.build(values);
+        $('pv-title').textContent = 'Form 6 – ' + c.contractor + ' – ' + Fmt.shortDate(cy.due);
+        pvDownload = () => Fmt.download(bytes, fileName(c, cy, 'pdf'), PDF);
+        $('preview').showModal();
+        PdfPreview.show($('pv-frame'), bytes);
+        return;
+      }
+      case 'pdf': Fmt.download(Form6Pdf.build(values), fileName(c, cy, 'pdf'), PDF); return;
+      case 'word': Fmt.download(await Form6Docx.build(loadTemplate(), values), fileName(c, cy, 'docx'), DOCX); return;
+      case 'cc': if (!Form6Bridge.open(values)) showNotice('The browser blocked the new tab – allow pop-ups for this site.'); return;
     }
-    const id = e.target.dataset && e.target.dataset.pick; if (!id) return;
-    e.target.checked ? picked.add(id) : picked.delete(id);
-    e.target.closest('tr').classList.toggle('picked', e.target.checked);
-    savePick(); updatePkgBar();
-  });
-  $('pkg-review').addEventListener('click', async () => {
-    const ids = known(), first = S.contracts.find(c => c.id === ids[0]);
-    $('pkg-review').disabled = true;
+  }
+
+  // Published mark: one per contract and anniversary, shared in the Procore company.
+  $('rows').addEventListener('change', async e => {
+    const id = e.target.dataset && e.target.dataset.publish; if (!id || !editable) return;
+    const c = S.contracts.find(x => x.id === id); if (!c) return;
+    const cy = Form6Model.cycle(c, S.releases);
+    e.target.disabled = true;
     try {
-      // Saves the package for this project and month (or updates the one already saved) – see the Packages dashboard.
-      const month = $('pkg-month').value;
-      const p = await store.savePackage({ month, contractIds: ids, projectId: first && first.projectId,
-        items: ReleasePackage.snapshot(ReleasePackage.items(S.contracts, month, ids, S.releases)) });
-      // Back to the Packages dashboard. A package for this project and month may already exist: then it was updated.
-      location.href = 'dashboard.html?' + (p.createdAt === p.updatedAt ? 'created=' : 'updated=') + encodeURIComponent(p.id);
-    } catch (err) { showNotice('Could not save the package: ' + Fmt.esc(err.message)); $('pkg-review').disabled = false; }
+      await store.updateRelease(cy.key, { processedAt: e.target.checked ? new Date().toISOString() : undefined });
+      await refresh();
+    } catch (err) {
+      showNotice('Could not save the Published mark: ' + Fmt.esc(err.message));
+      e.target.checked = !e.target.checked; e.target.disabled = false;
+    }
   });
+
+  // The bookmark on the ConstructConnect page asks for the filled Word file to attach.
+  Form6Bridge.listen({
+    wantWord: () => !!(S.settings && S.settings.attachWord),
+    buildWord: values => Form6Docx.build(loadTemplate(), values),
+    onError: err => showNotice('Could not build the Word form: ' + Fmt.esc(err.message))
+  });
+
   const refresh = async () => {
-    try { await load(); initPick(); render(); }
+    try { await load(); render(); }
     catch (err) { showNotice('Could not load contracts: ' + Fmt.esc(err.message)); }
   };
 
@@ -304,7 +327,8 @@
   $('rows').addEventListener('click', async e => {
     const btn = e.target.closest('button[data-act]'); if (!btn) return;
     const c = S.contracts.find(x => x.id === btn.dataset.id); if (!c) return;
-    if (btn.dataset.act === 'edit') openEdit(c);
+    if (btn.dataset.act === 'edit') { openEdit(c); return; }
+    try { await form6Action(btn.dataset.act, c); } catch (err) { showNotice(Fmt.esc(err.message)); }
   });
 
   // ---------- add / edit ----------
@@ -425,7 +449,6 @@
         await store.select(Number($('pc-company').value), Number($('pc-project').value) || null);
         AppBanner.showProject(store);
         await refresh();
-        pickMonth(); render();   // a new project starts a new package selection
       } catch (err) { render(); showNotice(Fmt.esc(err.message)); }
     });
   }

@@ -2,7 +2,7 @@
 // The markup is in each page (so it shows at once); this fills in the logo, the user and the sign-out button,
 // adds the Admin link for admins and a "View only" tag for people without edit access.
 //   AppBanner.init(store)   store: LocalStore or RemoteStore (see remote-store.js)
-//   AppBanner.canEdit(store) – may this person change packages and release tracking? (always true in local mode)
+//   AppBanner.canEdit(store) – may this person change release tracking and contract details? (always true in local mode)
 const AppBanner = {
   canEdit: store => !(store && store.remote) || !!(store.sessionInfo && store.sessionInfo.canEdit),
 
@@ -40,7 +40,7 @@ const AppBanner = {
     if (!session.canEdit && !box.querySelector('.role-tag')) {
       const tag = document.createElement('span');
       tag.className = 'role-tag'; tag.textContent = 'View only';
-      tag.title = 'You can see packages and download documents. Ask an admin for edit access.';
+      tag.title = 'You can see contracts and download Form 6s. Ask an admin for edit access.';
       box.insertBefore(tag, $('app-signout'));
     }
     $('app-avatar').textContent = name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';

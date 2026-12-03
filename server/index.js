@@ -19,6 +19,10 @@ server.listen(config.port, () => {
     console.warn('WARNING: DATA_DIR is not set, so sign-ins, settings and release tracking are lost on every restart or deploy. ' +
                  'Set DATA_DIR to the mount path of a Render disk (e.g. /var/data).');
   }
+  if (!config.signInOpen) console.log('Sign-in: off (SIGN_IN=off) – only the landing page and its sign-up form are published.');
+  const emailReady =!!(config.resendApiKey && config.emailFrom && config.signupNotifyTo.length);
+  console.log(emailReady ? `Sign-up emails: to ${config.signupNotifyTo.join(', ')}`
+    : 'Sign-up emails: off (set RESEND_API_KEY, EMAIL_FROM and SIGNUP_NOTIFY_TO). Sign-ups are still saved.');
   if (!config.procoreConfigured) console.log('Procore is not configured – pages run in local (browser storage) mode. See .env.example.');
   else console.log(`Procore: ${config.apiUrl} · redirect URI to register: ${config.redirectUri}`);
 });

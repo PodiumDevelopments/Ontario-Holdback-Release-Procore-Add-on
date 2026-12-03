@@ -13,7 +13,7 @@
 const LocalStore = (() => {
   const K = {
     profile: 'form6:profile', projects: 'form6:projects', contracts: 'form6:contracts',
-    releases: 'form6:releases', settings: 'form6:settings', packages: 'form6:packages'
+    releases: 'form6:releases', settings: 'form6:settings'
   };
   const DEFAULT_PROJECT_ID = 'default';
   const DEFAULT_SETTINGS = { paymentDays: 60, attachWord: true };
@@ -128,47 +128,6 @@ const LocalStore = (() => {
     async saveSettings(settings) { write(K.settings, Object.assign({}, await this.getSettings(), settings)); },
 
     async loadSampleData() { const s = sampleData(); write(K.contracts, s.contracts); write(K.releases, s.releases); },
-
-    // ---------- monthly release packages (same shape as the server's; see server/db.js) ----------
-    async listPackages() {
-      return Object.values(read(K.packages, {})).map(p => this._view(p))
-        .sort((a, b) => b.month.localeCompare(a.month) || a.projectName.localeCompare(b.projectName));
-    },
-    async savePackage({ month, contractIds, items, projectId = DEFAULT_PROJECT_ID }) {
-      const all = read(K.packages, {}), now = new Date().toISOString();
-      const project = (read(K.projects, []).find(p => p.id === projectId) || {});
-      let p = Object.values(all).find(x => x.projectId === projectId && (x.kind || 'monthly') === 'monthly' && x.month === month);
-      if (p) { Object.assign(p, { contractIds, projectName: project.name || 'Project', updatedAt: now }); if (items) p.items = items; this._event(p, `Contracts updated (${contractIds.length})`); }
-      else {
-        const id = Form6Model.newId('pk');
-        p = all[id] = { id, kind: 'monthly', projectId, projectName: project.name || 'Project', month, contractIds, items: items || [], createdAt: now, createdBy: 'You', updatedAt: now, events: [] };
-        this._event(p, `Created with ${contractIds.length} contract${contractIds.length === 1 ? '' : 's'}`);
-      }
-      write(K.packages, all);
-      return this._view(p);
-    },
-    async getPackage(id) { const p = read(K.packages, {})[id]; if (!p) { const e = new Error('Package not found.'); e.status = 404; throw e; } return this._view(p); },
-    async updatePackage(id, patch) {
-      const all = read(K.packages, {}), p = all[id], now = new Date().toISOString();
-      if (!p) { const e = new Error('Package not found.'); e.status = 404; throw e; }
-      if (Array.isArray(patch.contractIds)) { p.contractIds = patch.contractIds; this._event(p, `Contracts updated (${patch.contractIds.length})`); }
-      if (Array.isArray(patch.items)) p.items = patch.items;
-      if (patch.downloaded) { p.downloadedAt = now; p.downloadedBy = 'You'; this._event(p, 'Package downloaded'); }
-      if (patch.status === 'closed' && !p.closedAt) { p.closedAt = now; p.closedBy = 'You'; this._event(p, 'Closed'); }
-      else if (patch.status === 'open' && p.closedAt) { delete p.closedAt; delete p.closedBy; this._event(p, 'Reopened'); }
-      if (patch.event) this._event(p, patch.event);
-      p.updatedAt = now;
-      write(K.packages, all);
-      return this._view(p);
-    },
-    async deletePackage(id) { const all = read(K.packages, {}); delete all[id]; write(K.packages, all); },
-    async openPackageProject() {},
-    _event(p, what) { (p.events ||= []).push({ at: new Date().toISOString(), by: 'You', what }); p.events = p.events.slice(-50); },
-    _view(p) {
-      const all = read(K.releases, {}), releases = {};
-      (p.items || []).forEach(i => { const k = Form6Model.releaseKey(i.contractId, i.dueISO); if (all[k]) releases[k] = all[k]; });
-      return Object.assign({}, p, { projectAppId: p.projectId, releases });
-    },
 
     /** Call `fn` when another tab changes the stored data. */
     onChange(fn) { window.addEventListener('storage', e => { if (e.key && e.key.startsWith('form6:')) fn(e.key); }); }

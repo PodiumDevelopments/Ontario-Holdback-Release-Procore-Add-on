@@ -20,6 +20,7 @@ const PEOPLE = {
   'outsider-code': { id: 503, name: 'TEST Outsider', login: 'test.outsider@example.com.other.test', template: 'Read Only', job: 'Sub', employee: false }
 };
 const tokenPerson = {};
+const emails = [];
 const fake = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   let body = ''; for await (const c of req) body += c;
@@ -34,6 +35,12 @@ const fake = createServer(async (req, res) => {
     return send({ access_token: 'access-' + tokenSeq, refresh_token: 'refresh-' + tokenSeq, expires_in: 5400, token_type: 'bearer' });
   }
   if (url.pathname === '/oauth/revoke') return send({});
+  // Fake Resend (RESEND_API_URL points here): remember each email.
+  if (url.pathname === '/emails') {
+    if (req.headers.authorization !== 'Bearer test-resend-key') { res.writeHead(401); return res.end('{}'); }
+    emails.push(JSON.parse(body));
+    return send({ id: 'email-' + emails.length });
+  }
   if (!/^Bearer access-\d+$/.test(req.headers.authorization || '')) { res.writeHead(401); return res.end('{}'); }
   const who = tokenPerson[req.headers.authorization.slice(7)] || PEOPLE['good-code'];
   switch (url.pathname) {
@@ -93,7 +100,8 @@ before(async () => {
   const config = loadConfig({
     PROCORE_CLIENT_ID: 'test-client', PROCORE_CLIENT_SECRET: 'test-secret', PROCORE_LOGIN_URL: procore, PROCORE_API_URL: procore,
     APP_URL: appUrl, SESSION_SECRET: 'x'.repeat(40), DATA_DIR: join(dir, 'data'), ADMIN_EMAILS: ' Test.User@example.com ',
-    ALLOWED_EMAIL_DOMAINS: 'example.com'
+    ALLOWED_EMAIL_DOMAINS: 'example.com',
+    RESEND_API_KEY: 'test-resend-key', RESEND_API_URL: procore, EMAIL_FROM: 'HoldbackPro <updates@example.com>', SIGNUP_NOTIFY_TO: 'test.sales@example.com'
   });
   db = openDb(config.dataDir);
   handler = createApp({ config, db, distDir: join(dir, 'dist') });
@@ -103,7 +111,7 @@ after(() => { app.close(); fake.close(); db.flush(); rmSync(dir, { recursive: tr
 
 test('API refuses requests before sign-in', async () => {
   const session = (await getJson('/api/session')).body;
-  assert.deepEqual({ ...session, procoreWebUrl: undefined }, { procore: true, signedIn: false, user: null, role: null, noAccessMessage: '', canEdit: false, isAdmin: false,
+  assert.deepEqual({ ...session, procoreWebUrl: undefined }, { procore: true, signInOpen: true, signedIn: false, user: null, role: null, noAccessMessage: '', canEdit: false, isAdmin: false,
                                                               companyId: null, projectId: null, procoreWebUrl: undefined });
   assert.match(session.procoreWebUrl, /^http/);
   assert.equal((await getJson('/api/contracts')).status, 401);
@@ -111,12 +119,12 @@ test('API refuses requests before sign-in', async () => {
 
 test('sign-in works when the browser also sends a stale cookie of the same name', async () => {
   const headers = sid => ({ Cookie: `form6_sid=stale-from-another-app; form6_sid=${sid}` });
-  let res = await fetch(appUrl + '/auth/login?returnTo=/dashboard.html', { redirect: 'manual', headers: { Cookie: 'form6_sid=stale-from-another-app' } });
+  let res = await fetch(appUrl + '/auth/login?returnTo=/setup.html', { redirect: 'manual', headers: { Cookie: 'form6_sid=stale-from-another-app' } });
   const sid = res.headers.getSetCookie()[0].split(';')[0].split('=')[1];
   const state = new URL(res.headers.get('location')).searchParams.get('state');
   res = await fetch(appUrl + '/auth/callback?code=good-code&state=' + state, { redirect: 'manual', headers: headers(sid) });
   assert.equal(res.status, 302, 'the known session is found even when a stale cookie comes first');
-  assert.equal(res.headers.get('location'), '/dashboard.html');
+  assert.equal(res.headers.get('location'), '/setup.html');
 });
 
 test('embedded in Procore: framing allowed, pop-up sign-in hands a one-time code to the frame', async () => {
@@ -134,10 +142,10 @@ test('embedded in Procore: framing allowed, pop-up sign-in hands a one-time code
     for (const c of r.headers.getSetCookie()) { const [kv] = c.split(';'); const [k, v] = kv.split('='); if (v) own[k] = v; else delete own[k]; }
     return r;
   };
-  res = await go('GET', '/auth/login?returnTo=' + encodeURIComponent('/dashboard.html?comapyid=9&projectid=100'));
+  res = await go('GET', '/auth/login?returnTo=' + encodeURIComponent('/setup.html?comapyid=9&projectid=100'));
   let state = new URL(res.headers.get('location')).searchParams.get('state');
   res = await go('GET', '/auth/callback?code=good-code&state=' + state);
-  assert.equal(res.headers.get('location'), '/dashboard.html?comapyid=9&projectid=100');
+  assert.equal(res.headers.get('location'), '/setup.html?comapyid=9&projectid=100');
   res = await go('GET', '/auth/login?returnTo=' + encodeURIComponent('//evil.example/x.html'));
   state = new URL(res.headers.get('location')).searchParams.get('state');
   res = await go('GET', '/auth/callback?code=good-code&state=' + state);
@@ -304,38 +312,16 @@ test('full flow: sign in, choose project, sync, holdback data, releases', async 
   releases = (await getJson('/api/releases')).body;
   assert.deepEqual(releases, {});
 
-  // 8. packages: one per project and month, saved in the data file, with release records attached
-  let res2 = await call('POST', '/api/packages', { month: '2026-04', contractIds: ['procore-1', 'not-a-contract'] });
-  let pkg = await res2.json();
-  assert.equal(res2.status, 200);
-  assert.deepEqual([pkg.month, pkg.contractIds, pkg.projectName, pkg.createdBy], ['2026-04', ['procore-1'], 'TEST Tower', 'TEST User']);
-  const again = await (await call('POST', '/api/packages', { month: '2026-04', contractIds: ['procore-1'] })).json();
-  assert.equal(again.id, pkg.id, 'same project and month updates the same package');
-  assert.equal((await call('POST', '/api/packages', { month: '2026-13', contractIds: ['procore-1'] })).status, 400);
-  pkg = await (await call('PATCH', '/api/packages/' + pkg.id, { items: [{ contractId: 'procore-1', contractor: 'TEST Concrete Ltd.', dueISO: '2026-04-01', amount: 1000, junk: 1 }], downloaded: true })).json();
-  assert.deepEqual(pkg.items, [{ contractId: 'procore-1', contractor: 'TEST Concrete Ltd.', dueISO: '2026-04-01', amount: 1000 }]);
-  assert.ok(pkg.downloadedAt);
-  await call('PATCH', '/api/releases', { key: 'procore-1|2026-04-01', patch: { releasedAt: '2026-04-20T10:00:00Z' } });
-  const list = (await getJson('/api/packages')).body;
-  assert.equal(list.length, 1);
-  assert.ok(list[0].releases['procore-1|2026-04-01'].releasedAt);
-  assert.deepEqual(list[0].events.map(e => e.what), ['Created with 1 contract', 'Contracts updated (1)', 'Package downloaded']);
-  // Open / Closed: closing records who and when, reopening clears it; anything else is refused
-  let closed = await (await call('PATCH', '/api/packages/' + pkg.id, { status: 'closed' })).json();
-  assert.ok(closed.closedAt && closed.closedBy);
-  assert.equal((await call('PATCH', '/api/packages/' + pkg.id, { status: 'done' })).status, 400);
-  closed = await (await call('PATCH', '/api/packages/' + pkg.id, { status: 'open' })).json();
-  assert.equal(closed.closedAt, undefined);
-  assert.deepEqual(closed.events.slice(-2).map(e => e.what), ['Closed', 'Reopened']);
-  assert.equal((await getJson('/api/packages/nope')).status, 404);
-  db.flush();
-  assert.ok(JSON.parse(readFileSync(join(dir, 'data', 'db.json'), 'utf8')).companies['9'].packages[pkg.id], 'stored in the JSON data file');
-  // catch-up releases are gone: a request for one is just a monthly package for its month
-  const monthly = await (await call('POST', '/api/packages', { month: '2027-01', kind: 'catchup', releaseDate: '2027-01-01', contractIds: ['procore-1'] })).json();
-  assert.deepEqual([monthly.kind, monthly.releaseDate, monthly.month], ['monthly', undefined, '2027-01']);
-  await call('DELETE', '/api/packages/' + monthly.id, {});
-  assert.equal((await call('DELETE', '/api/packages/' + pkg.id, {})).status, 200);
-  assert.deepEqual((await getJson('/api/packages')).body, []);
+  // 8. no package system: each contract is released on its own. A Published mark keeps the contract and project,
+  // and the package routes are gone.
+  await call('PATCH', '/api/releases', { key: 'procore-1|2027-04-01', patch: { processedAt: '2027-04-05T10:00:00Z' } });
+  const mark = (await getJson('/api/releases')).body['procore-1|2027-04-01'];
+  assert.deepEqual([mark.processedAt, mark.by, mark.contractor, mark.projectName], ['2027-04-05T10:00:00.000Z', 'TEST User', 'TEST Concrete Ltd.', 'TEST Tower']);
+  await call('PATCH', '/api/releases', { key: 'procore-1|2027-04-01', patch: null });
+  for (const [method, path] of [['GET', '/api/packages'], ['POST', '/api/packages'], ['GET', '/api/packages/x'], ['PATCH', '/api/packages/x'], ['DELETE', '/api/packages/x']]) {
+    assert.equal((await call(method, path, method === 'GET' ? undefined : {})).status, 404, method + ' ' + path);
+  }
+  for (const page of ['/dashboard.html', '/package.html']) assert.equal((await call('GET', page)).status, 404, page);
 
   // 9. settings & profile
   await call('PUT', '/api/settings', { paymentDays: 45 });
@@ -377,12 +363,10 @@ test('permissions: new users are view-only; admins (from ADMIN_EMAILS) see every
   const viewer = await browser('viewer-code');
   const admin = await browser('good-code');
 
-  // the viewer: view-only, can read, can't change packages, releases, contracts or the project, can't see the admin page
+  // the viewer: view-only, can read, can't change releases, contracts or the project, can't see the admin page
   const vs = (await json(await viewer('GET', '/api/session'))).body;
   assert.deepEqual([vs.role, vs.canEdit, vs.isAdmin], ['viewer', false, false]);
   assert.equal((await viewer('GET', '/api/contracts')).status, 200);
-  assert.equal((await viewer('GET', '/api/packages')).status, 200);
-  assert.equal((await viewer('POST', '/api/packages', { month: '2027-04', contractIds: ['procore-1'] })).status, 403);
   assert.equal((await viewer('PATCH', '/api/releases', { key: 'procore-1|2027-04-01', patch: { processedAt: '2027-04-02T10:00:00Z' } })).status, 403);
   assert.equal((await viewer('PUT', '/api/contracts/procore-1', { paymentDate: '2027-06-01' })).status, 403);
   assert.equal((await viewer('PUT', '/api/project', { owner: 'X' })).status, 403);
@@ -411,16 +395,16 @@ test('permissions: new users are view-only; admins (from ADMIN_EMAILS) see every
   delete db.data.users[vid].role;
   assert.equal((await admin('PUT', '/api/admin/users/' + vid, { role: 'editor' })).status, 404);
 
-  // The template rules make the viewer (Accounting) an editor: they can now create and delete packages,
+  // The template rules make the viewer (Accounting) an editor: they can now mark Form 6s published,
   // and the activity log shows what they did.
   await admin('PUT', '/api/admin/access', { templates: { Accounting: 'editor' }, others: 'viewer' });
-  const pkg = await json(await viewer('POST', '/api/packages', { month: '2027-04', contractIds: ['procore-1'] }));
-  assert.equal(pkg.status, 200);
+  const pub = await viewer('PATCH', '/api/releases', { key: 'procore-1|2027-04-01', patch: { processedAt: '2027-04-02T10:00:00Z' } });
+  assert.equal(pub.status, 200);
   users = (await json(await admin('GET', '/api/admin/users'))).body;
-  assert.equal(row('test.viewer@example.com').packagesCreated, 1);
-  assert.deepEqual([row('test.viewer@example.com').lastAction.what, row('test.viewer@example.com').lastAction.month], ['Created with 1 contract', '2027-04']);
-  assert.equal(row('test.viewer@example.com').actions, 1);
-  assert.equal((await viewer('DELETE', '/api/packages/' + pkg.body.id, {})).status, 200);
+  assert.equal(row('test.viewer@example.com').published, 1);
+  assert.deepEqual([row('test.viewer@example.com').lastAction.what, row('test.viewer@example.com').lastAction.dueISO, row('test.viewer@example.com').lastAction.projectName],
+                   ['Form 6 published – TEST Concrete Ltd.', '2027-04-01', 'TEST Tower']);
+  assert.equal((await viewer('PATCH', '/api/releases', { key: 'procore-1|2027-04-01', patch: null })).status, 200);
   assert.equal((await viewer('GET', '/api/admin/users')).status, 403, 'editors are not admins');
   // …or an admin.
   await admin('PUT', '/api/admin/access', { templates: { Accounting: 'admin' }, others: 'viewer' });
@@ -450,9 +434,8 @@ test('permissions: new users are view-only; admins (from ADMIN_EMAILS) see every
   assert.deepEqual(r.body.templates, { Accounting: 'none', 'Company Admin': 'editor' });
   const vs2 = (await json(await viewer('GET', '/api/session'))).body;
   assert.equal(vs2.role, 'none');
-  assert.match(vs2.noAccessMessage, /don't have access to Annual Holdback Release in TEST Builders/);
+  assert.match(vs2.noAccessMessage, /don't have access to HoldbackPro in TEST Builders/);
   assert.equal((await viewer('GET', '/api/contracts')).status, 403, 'no access: data is refused');
-  assert.equal((await viewer('GET', '/api/packages')).status, 403);
   assert.equal((await viewer('GET', '/api/companies')).status, 200, 'but they can still choose a company');
   users = (await json(await admin('GET', '/api/admin/users'))).body;
   assert.deepEqual([row('test.viewer@example.com').role, row('test.viewer@example.com').roleSource], ['none', 'procore']);
@@ -502,4 +485,92 @@ test('access rules can never leave the app without an admin', async () => {
 test('state-changing requests from another origin are refused', async () => {
   const res = await fetch(appUrl + '/api/settings', { method: 'PUT', headers: { Origin: 'https://evil.example', 'Content-Type': 'application/json' }, body: '{}' });
   assert.equal(res.status, 403);
+});
+
+test('sign up for updates: public, validated, one entry per email, listed for server admins only', async () => {
+  const post = (body, origin = appUrl) => fetch(appUrl + '/api/updates', { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+  // No sign-in needed; invalid input and other origins are refused.
+  assert.equal((await post({ name: 'TEST Lead', company: 'TEST Builders', email: 'TEST.Lead@Example.com' })).status, 200);
+  assert.equal((await post({ name: 'TEST Lead', email: 'not-an-email' })).status, 400);
+  assert.equal((await post({ name: '', email: 'test.lead@example.com' })).status, 400);
+  assert.equal((await post({ name: 'TEST Lead', email: 'test.lead@example.com' }, 'https://evil.example')).status, 403);
+  // The hidden field: same answer, nothing kept.
+  assert.equal((await post({ name: 'TEST Bot', email: 'test.bot@example.com', website: 'http://spam.example' })).status, 200);
+  assert.equal(db.data.signups['test.bot@example.com'], undefined);
+
+  // Signing up again updates the same entry (email in lower case) and keeps the first date.
+  const first = db.data.signups['test.lead@example.com'];
+  assert.deepEqual([first.name, first.company, first.email], ['TEST Lead', 'TEST Builders', 'test.lead@example.com']);
+  assert.equal((await post({ name: 'TEST Lead 2', email: 'test.lead@example.com' })).status, 200);
+  const again = db.data.signups['test.lead@example.com'];
+  assert.deepEqual([again.name, again.company, again.createdAt], ['TEST Lead 2', '', first.createdAt]);
+
+  // Each new sign-up is emailed to SIGNUP_NOTIFY_TO (sent in the background); repeats and the hidden field aren't.
+  for (let i = 0; i < 50 && !emails.length; i++) await new Promise(r => setTimeout(r, 10));
+  await new Promise(r => setTimeout(r, 50));
+  assert.equal(emails.length, 1);
+  assert.deepEqual(emails[0].to, ['test.sales@example.com']);
+  assert.equal(emails[0].from, 'HoldbackPro <updates@example.com>');
+  assert.match(emails[0].subject, /TEST Lead – TEST Builders/);
+  assert.match(emails[0].text, /Email: test.lead@example.com/);
+
+  // Listed for server admins (ADMIN_EMAILS) only.
+  assert.equal((await fetch(appUrl + '/api/admin/signups')).status, 401, 'signed out');
+  async function browser(code) {
+    const cookies = {};
+    const go = async (method, path) => {
+      const res = await fetch(appUrl + path, { method, redirect: 'manual', headers: { Cookie: Object.entries(cookies).map(([k, v]) => k + '=' + v).join('; ') } });
+      for (const c of res.headers.getSetCookie()) { const [kv] = c.split(';'); const [k, v] = kv.split('='); if (v) cookies[k] = v; else delete cookies[k]; }
+      return res;
+    };
+    const state = new URL((await go('GET', '/auth/login')).headers.get('location')).searchParams.get('state');
+    await go('GET', `/auth/callback?code=${code}&state=${state}`);
+    return go;
+  }
+  assert.equal((await (await browser('viewer-code'))('GET', '/api/admin/signups')).status, 403, 'not a server admin');
+  const admin = await browser('good-code');
+  const res = await admin('GET', '/api/admin/signups');
+  assert.equal(res.status, 200);
+  await admin('GET', '/api/admin/users');   // waits for the permission sync an admin's sign-in starts in the background
+  assert.deepEqual((await res.json()).map(s => s.email), ['test.lead@example.com']);
+});
+
+test('package records from earlier versions are dropped on load; Published marks stay', () => {
+  const d = mkdtempSync(join(tmpdir(), 'form6-db-'));
+  try {
+    writeFileSync(join(d, 'db.json'), JSON.stringify({ companies: { 9: {
+      releases: { 'procore-1|2027-04-01': { processedAt: '2027-04-02T10:00:00.000Z', by: 'TEST User' } },
+      packages: { pk1: { id: 'pk1', month: '2027-04', contractIds: ['procore-1'] } } } } }));
+    const db = openDb(d);
+    assert.equal(db.data.companies[9].packages, undefined);
+    assert.equal(db.company(9).packages, undefined);
+    assert.ok(db.company(9).releases['procore-1|2027-04-01'].processedAt);
+  } finally { rmSync(d, { recursive: true, force: true }); }
+});
+
+test('SIGN_IN=off publishes only the landing page and the sign-up form', async () => {
+  const srv = createServer();
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  const cfg = loadConfig({ PROCORE_CLIENT_ID: 'c', PROCORE_CLIENT_SECRET: 's', APP_URL: base, SESSION_SECRET: 'z'.repeat(40),
+                          DATA_DIR: join(dir, 'data-closed'), SIGN_IN: 'off' });
+  const closedDb = openDb(cfg.dataDir);
+  srv.on('request', createApp({ config: cfg, db: closedDb, distDir: join(dir, 'dist') }));
+  try {
+    const get = path => fetch(base + path, { redirect: 'manual' });
+    assert.equal((await get('/')).status, 200);
+    assert.equal((await (await get('/api/session')).json()).signInOpen, false);
+    for (const path of ['/auth/login', '/contracts.html', '/setup.html']) {
+      const res = await get(path);
+      assert.equal(res.status, 302, path);
+      assert.equal(res.headers.get('location'), '/', path);
+    }
+    assert.equal((await get('/api/companies')).status, 404);
+    const signup = await fetch(base + '/api/updates', { method: 'POST', headers: { Origin: base, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'TEST Early', email: 'test.early@example.com' }) });
+    assert.equal(signup.status, 200);
+    assert.ok(closedDb.data.signups['test.early@example.com']);
+    assert.equal(loadConfig({}).signInOpen, true, 'sign-in is open unless SIGN_IN=off');
+  } finally { srv.close(); closedDb.flush(); }
 });

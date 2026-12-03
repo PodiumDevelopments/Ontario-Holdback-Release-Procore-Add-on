@@ -137,8 +137,8 @@ dialog::backdrop { background: rgba(16,24,40,.5); }
 </head>
 <body>
 <header class="app-banner"><div class="inner">
-  <a class="brand" href="index.html" title="Home"><img class="brand-logo" alt="Podium"><span>Annual Holdback Release</span></a>
-  <nav class="app-nav"><a href="contracts.html">Contracts</a><a href="dashboard.html">Packages</a><a href="setup.html">Setup</a></nav>
+  <a class="brand" href="index.html" title="Home"><img class="brand-logo" alt="Podium"><span>HoldbackPro</span></a>
+  <nav class="app-nav"><a href="contracts.html">Contracts</a><a href="setup.html">Setup</a></nav>
   <div class="app-user" id="app-user" hidden><span class="avatar" id="app-avatar"></span><span id="app-user-name"></span><button type="button" id="app-signout">Sign out</button></div>
 </div></header>
 <main>
@@ -165,9 +165,22 @@ dialog::backdrop { background: rgba(16,24,40,.5); }
 
     <h2>Activity</h2>
     <div class="table-wrap"><table>
-      <thead><tr><th>User</th><th>Permission</th><th>Last active</th><th>Sign-ins</th><th class="num">Packages created</th><th>Last action</th></tr></thead>
+      <thead><tr><th>User</th><th>Permission</th><th>Last active</th><th>Sign-ins</th><th class="num">Form 6s published</th><th>Last action</th></tr></thead>
       <tbody id="rows"><tr><td colspan="6" class="empty"><span class="spinner" role="status" aria-label="Loading"></span>Loading users…</td></tr></tbody>
     </table></div>
+
+    <div id="signups-body" hidden>
+      <h2>Update Sign-ups</h2>
+      <div class="toolbar">
+        <span class="meta" id="signups-count"></span>
+        <span class="grow"></span>
+        <button type="button" class="link" id="signups-download">Download CSV</button>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Name</th><th>Company</th><th>Email</th><th>Signed up</th></tr></thead>
+        <tbody id="signups"></tbody>
+      </table></div>
+    </div>
   </div>
 </main>
 
@@ -397,7 +410,7 @@ const Form6Model = (() => {
 
   /**
    * Everything Form 6 needs for one contract's anniversary, as semantic values (see Form6Fields).
-   * Uses the current anniversary (cycle) unless `dueISO` names one, e.g. the anniversary in a monthly package.
+   * Uses the current anniversary (cycle) unless `dueISO` names one.
    */
   function formValues({ contract, project, profile, settings, releases, dueISO, noticeDate }) {
     const cyc = dueISO ? { due: Fmt.parseISO(dueISO), dueISO } : cycle(contract, releases);
@@ -437,7 +450,7 @@ const Form6Model = (() => {
 const LocalStore = (() => {
   const K = {
     profile: 'form6:profile', projects: 'form6:projects', contracts: 'form6:contracts',
-    releases: 'form6:releases', settings: 'form6:settings', packages: 'form6:packages'
+    releases: 'form6:releases', settings: 'form6:settings'
   };
   const DEFAULT_PROJECT_ID = 'default';
   const DEFAULT_SETTINGS = { paymentDays: 60, attachWord: true };
@@ -553,47 +566,6 @@ const LocalStore = (() => {
 
     async loadSampleData() { const s = sampleData(); write(K.contracts, s.contracts); write(K.releases, s.releases); },
 
-    // ---------- monthly release packages (same shape as the server's; see server/db.js) ----------
-    async listPackages() {
-      return Object.values(read(K.packages, {})).map(p => this._view(p))
-        .sort((a, b) => b.month.localeCompare(a.month) || a.projectName.localeCompare(b.projectName));
-    },
-    async savePackage({ month, contractIds, items, projectId = DEFAULT_PROJECT_ID }) {
-      const all = read(K.packages, {}), now = new Date().toISOString();
-      const project = (read(K.projects, []).find(p => p.id === projectId) || {});
-      let p = Object.values(all).find(x => x.projectId === projectId && (x.kind || 'monthly') === 'monthly' && x.month === month);
-      if (p) { Object.assign(p, { contractIds, projectName: project.name || 'Project', updatedAt: now }); if (items) p.items = items; this._event(p, `Contracts updated (${contractIds.length})`); }
-      else {
-        const id = Form6Model.newId('pk');
-        p = all[id] = { id, kind: 'monthly', projectId, projectName: project.name || 'Project', month, contractIds, items: items || [], createdAt: now, createdBy: 'You', updatedAt: now, events: [] };
-        this._event(p, `Created with ${contractIds.length} contract${contractIds.length === 1 ? '' : 's'}`);
-      }
-      write(K.packages, all);
-      return this._view(p);
-    },
-    async getPackage(id) { const p = read(K.packages, {})[id]; if (!p) { const e = new Error('Package not found.'); e.status = 404; throw e; } return this._view(p); },
-    async updatePackage(id, patch) {
-      const all = read(K.packages, {}), p = all[id], now = new Date().toISOString();
-      if (!p) { const e = new Error('Package not found.'); e.status = 404; throw e; }
-      if (Array.isArray(patch.contractIds)) { p.contractIds = patch.contractIds; this._event(p, `Contracts updated (${patch.contractIds.length})`); }
-      if (Array.isArray(patch.items)) p.items = patch.items;
-      if (patch.downloaded) { p.downloadedAt = now; p.downloadedBy = 'You'; this._event(p, 'Package downloaded'); }
-      if (patch.status === 'closed' && !p.closedAt) { p.closedAt = now; p.closedBy = 'You'; this._event(p, 'Closed'); }
-      else if (patch.status === 'open' && p.closedAt) { delete p.closedAt; delete p.closedBy; this._event(p, 'Reopened'); }
-      if (patch.event) this._event(p, patch.event);
-      p.updatedAt = now;
-      write(K.packages, all);
-      return this._view(p);
-    },
-    async deletePackage(id) { const all = read(K.packages, {}); delete all[id]; write(K.packages, all); },
-    async openPackageProject() {},
-    _event(p, what) { (p.events ||= []).push({ at: new Date().toISOString(), by: 'You', what }); p.events = p.events.slice(-50); },
-    _view(p) {
-      const all = read(K.releases, {}), releases = {};
-      (p.items || []).forEach(i => { const k = Form6Model.releaseKey(i.contractId, i.dueISO); if (all[k]) releases[k] = all[k]; });
-      return Object.assign({}, p, { projectAppId: p.projectId, releases });
-    },
-
     /** Call `fn` when another tab changes the stored data. */
     onChange(fn) { window.addEventListener('storage', e => { if (e.key && e.key.startsWith('form6:')) fn(e.key); }); }
   };
@@ -670,19 +642,6 @@ const RemoteStore = (() => {
     async saveSettings(settings) { await api('PUT', '/api/settings', settings); },
 
     async loadSampleData() { throw new Error('Sample data is only available in local mode.'); },
-
-    // ---------- monthly release packages (saved in the server's data file, shared within the Procore company) ----------
-    async listPackages() { try { return await api('GET', '/api/packages'); } catch (e) { if (e.status === 409) return []; throw e; } },
-    /** Save the package for the selected project and month (updates it if one exists). */
-    savePackage: ({ month, contractIds, items }) => api('POST', '/api/packages', { month, contractIds, items }),
-    getPackage: id => api('GET', '/api/packages/' + encodeURIComponent(id)),
-    updatePackage: (id, patch) => api('PATCH', '/api/packages/' + encodeURIComponent(id), patch),
-    deletePackage: id => api('DELETE', '/api/packages/' + encodeURIComponent(id), {}),
-    /** Make the package's project the selected one, so its contracts load. */
-    async openPackageProject(pkg) {
-      const s = await api('GET', '/api/session');
-      if (s.projectId !== pkg.projectId) { await this.select(s.companyId, pkg.projectId); }
-    },
 
     /** Link to the contract (commitment) in Procore's web app, or null. */
     procoreLink(c) {
@@ -763,11 +722,11 @@ const DataSource = {
   showNoAccess(session) {
     const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const who = session.user ? session.user.name || session.user.login : '';
-    document.title = 'Annual Holdback Release – No access';
+    document.title = 'HoldbackPro – No access';
     document.body.innerHTML = `<main style="min-height:100vh;max-width:420px;margin:0 auto;padding:24px 16px;box-sizing:border-box;display:flex;
         flex-direction:column;justify-content:center;align-items:center;text-align:center">
       <h1 style="font-size:22px;margin:0 0 8px">No access</h1>
-      <p style="margin:0 0 20px;color:var(--muted,#5f6b7a);font-size:14.5px">${esc(session.noAccessMessage || 'You don\'t have access to Annual Holdback Release. Ask an app admin for access.')}</p>
+      <p style="margin:0 0 20px;color:var(--muted,#5f6b7a);font-size:14.5px">${esc(session.noAccessMessage || 'You don\'t have access to HoldbackPro. Ask an app admin for access.')}</p>
       ${who ? `<p style="margin:0 0 16px;font-size:13px;color:var(--muted,#5f6b7a)">Signed in as ${esc(who)}</p>` : ''}
       <button type="button" class="btn" id="no-access-signout">Sign out</button>
     </main>`;
@@ -780,7 +739,7 @@ const DataSource = {
 // The markup is in each page (so it shows at once); this fills in the logo, the user and the sign-out button,
 // adds the Admin link for admins and a "View only" tag for people without edit access.
 //   AppBanner.init(store)   store: LocalStore or RemoteStore (see remote-store.js)
-//   AppBanner.canEdit(store) – may this person change packages and release tracking? (always true in local mode)
+//   AppBanner.canEdit(store) – may this person change release tracking and contract details? (always true in local mode)
 const AppBanner = {
   canEdit: store => !(store && store.remote) || !!(store.sessionInfo && store.sessionInfo.canEdit),
 
@@ -818,7 +777,7 @@ const AppBanner = {
     if (!session.canEdit && !box.querySelector('.role-tag')) {
       const tag = document.createElement('span');
       tag.className = 'role-tag'; tag.textContent = 'View only';
-      tag.title = 'You can see packages and download documents. Ask an admin for edit access.';
+      tag.title = 'You can see contracts and download Form 6s. Ask an admin for edit access.';
       box.insertBefore(tag, $('app-signout'));
     }
     $('app-avatar').textContent = name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';
@@ -927,7 +886,6 @@ const AppBanner = {
   });
 
   // ---------- activity: who uses the app and what they did (read only) ----------
-  const monthName = ym => { const [y, m] = String(ym || '').split('-').map(Number); return m ? Fmt.MONTHS[m - 1] + ' ' + y : ''; };
   function renderPeople() {
     $('rows').innerHTML = data.users.length ? data.users.map(u => {
       const you = u.login && u.login === myLogin;
@@ -937,8 +895,8 @@ const AppBanner = {
         <td>${tag(u.role)}<div class="meta">${u.fixedAdmin ? 'Server admin' : u.procoreTemplate ? Fmt.esc(u.procoreTemplate) : data.sync ? 'No company template' : ''}</div></td>
         <td>${ago(u.lastSeenAt)}${u.signedIn ? '' : '<div class="meta">Signed out</div>'}</td>
         <td>${u.signIns || '<span class="meta">—</span>'}${u.firstSignInAt ? `<div class="meta">First ${new Date(u.firstSignInAt).toLocaleDateString('en-CA', { year: 'numeric', month: 'short', day: 'numeric' })}</div>` : ''}</td>
-        <td class="num">${u.packagesCreated || '<span class="meta">—</span>'}</td>
-        <td>${la ? `${Fmt.esc(la.what)}<div class="meta">${Fmt.esc(monthName(la.month))}${la.projectName ? ' · ' + Fmt.esc(la.projectName) : ''} · ${when(la.at)}</div>` : '<span class="meta">—</span>'}</td>
+        <td class="num">${u.published || '<span class="meta">—</span>'}</td>
+        <td>${la ? `${Fmt.esc(la.what)}<div class="meta">${la.dueISO ? 'Anniversary ' + Fmt.esc(Fmt.shortDate(Fmt.parseISO(la.dueISO))) : ''}${la.projectName ? ' · ' + Fmt.esc(la.projectName) : ''} · ${when(la.at)}</div>` : '<span class="meta">—</span>'}</td>
       </tr>`;
     }).join('') : '<tr><td colspan="6" class="empty">No users yet.</td></tr>';
   }
@@ -960,6 +918,28 @@ const AppBanner = {
   window.addEventListener('beforeunload', e => { if (draft && data && data.access && rulesChanged()) e.preventDefault(); });
 
   try { await load(false); } catch (err) { $('rules').innerHTML = ''; $('rows').innerHTML = ''; showNotice('Could not load the users: ' + Fmt.esc(err.message)); }
+
+  // ---------- update sign-ups from the landing page (server admins only; hidden for everyone else) ----------
+  let signups = null;
+  try { signups = await store.api('GET', '/api/admin/signups'); } catch (err) { signups = null; }
+  if (Array.isArray(signups)) {
+    $('signups-body').hidden = false;
+    $('signups-count').textContent = signups.length + (signups.length === 1 ? ' person' : ' people');
+    $('signups-download').hidden = !signups.length;
+    $('signups').innerHTML = signups.length ? signups.map(s => `<tr><td>${Fmt.esc(s.name)}</td><td>${Fmt.esc(s.company) || '<span class="meta">—</span>'}</td>
+      <td>${Fmt.esc(s.email)}</td><td>${when(s.createdAt)}</td></tr>`).join('') : '<tr><td colspan="4" class="empty">No sign-ups yet.</td></tr>';
+    $('signups-download').addEventListener('click', () => {
+      // Quote every cell; a leading = + - @ is prefixed so spreadsheets don't run it as a formula.
+      const cell = v => '"' + String(v || '').replace(/^[=+\-@]/, "'$&").replace(/"/g, '""') + '"';
+      const csv = [['Name', 'Company', 'Email', 'Signed up'], ...signups.map(s => [s.name, s.company, s.email, s.createdAt])]
+        .map(r => r.map(cell).join(',')).join('\r\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = 'holdbackpro-update-signups.csv';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    });
+  }
 })();
 </script>
 </body>

@@ -1,4 +1,4 @@
-# Ontario Holdback Release – Procore add-on
+# HoldbackPro – Ontario holdback release Procore add-on
 
 Tracks contract anniversaries and prepares the **Form 6 – Notice of Annual Release of Holdback** (Ontario *Construction Act*) for each vendor contract:
 
@@ -6,7 +6,7 @@ Tracks contract anniversaries and prepares the **Form 6 – Notice of Annual Rel
 - fills the ConstructConnect DCN web form ([form-6-ontario](https://canada.constructconnect.com/dcn/submit-manual/form-6-ontario)) through a bookmark;
 - fills the official Word form (CA-6-E 2025/11) and attaches it to the web form's upload box;
 - produces a PDF of the filled form;
-- builds a **monthly release package**: the letter to the owner, and for each trade its release letter and Form 6 (PDF and Word), in one .zip.
+- releases each contract on its own: one Form 6 per contract and anniversary, with a Published mark shared in the Procore company.
 
 It can pull projects, contracts, vendors and holdback from **Procore** (sign in with your Procore account), or run on its own with contracts typed in – see [docs/procore-integration.md](docs/procore-integration.md).
 
@@ -22,31 +22,22 @@ Needs Node.js 22 or later.
    ```powershell
    npm start
    ```
-4. Open `http://localhost:3000` – the landing page – and click **Sign in with Procore**. Choose the company and project at the top of the Contracts page. On the Setup page, enter your own details and drag the bookmark. Then follow the monthly workflow below.
+4. Open `http://localhost:3000` – the landing page – and click **Sign in with Procore**. Choose the company and project at the top of the Contracts page. On the Setup page, enter your own details and drag the bookmark. Then follow the workflow below.
 
 Holdback for each anniversary is the retainage held up to that date, from the last approved subcontractor invoice whose billing period ended on or before it. The Contracts page shows which invoice it came from, and you can override it per contract.
 
 To try the flow without Procore credentials, `npm run dev:fake` runs the app against a fake Procore with TEST data.
 
-## Monthly workflow
+## Workflow
 
-1. **Pick** – on the Contracts page, choose the package month. Contracts with an anniversary that month are ticked; add or untick any. Click **Review package** – this saves the package (one per project and month; picking again updates it).
-2. **Review** – on the Monthly package page, fill in the owner and project details (owner, address, description of the premises, lien details A and B; saved per project). It checks for anything missing, the signer name, $0 holdback and anniversaries outside the month, and lets you preview the owner letter and each trade's letter and Form 6. Set the date for the letters and notices.
-3. **Download** – **Download package (.zip)**: `01 Owner Letter …pdf`, then a folder per trade with its letter, Form 6 PDF and Form 6 Word. Trades with no holdback are left out.
-4. **Publish** – for each trade, **Publish Form 6** opens ConstructConnect; click the **Prefill Form 6** bookmark there, check and submit.
+Each contract is released on its own, for its current anniversary. On the Contracts page, contracts are grouped by anniversary month, oldest first; anniversaries within ±14 days are highlighted. Per contract, the **Form 6** column shows the holdback at that anniversary and the publication deadline (14 days after it), and:
 
-5. **Track** – the **Packages** dashboard lists every package with its status, progress and last activity:
+1. **Review** – preview the filled Form 6 (PDF).
+2. **Download PDF** / **Download Word** – the filled form (CA-6-E 2025/11).
+3. **Fill ConstructConnect Form** – opens ConstructConnect's Form 6 page; click the **Prefill Form 6** bookmark there, check and submit. Each contract is its own submission.
+4. **Published** – tick once it is submitted. Kept per contract and anniversary, in the server's data file (`data/db.json`, under the Procore company) or, without Procore, in the browser.
 
-   | Status | Meaning |
-   |---|---|
-   | Draft | saved, not downloaded yet |
-   | Downloaded | the .zip was downloaded, nothing published yet |
-   | Publishing | some Form 6s published (opened for publication) |
-   | Complete | every trade with holdback has its Form 6 published |
-
-   It also flags trades not published more than 14 days after their anniversary (the publication deadline in the letters). Each package keeps a short history (created, contracts changed, downloaded, published, released – with who and when).
-
-Packages are saved in the server's data file (`data/db.json`, under the Procore company) or, without Procore, in the browser. Publication status is the same release tracking as on the Contracts page.
+The owner and lien details are set per project on the Setup page; a contract's Form 6 buttons stay off until they are there.
 
 ## Using it without Procore
 
@@ -56,7 +47,7 @@ Packages are saved in the server's data file (`data/db.json`, under the Procore 
    ```
    or, with Node 18+ installed, `npm run build` (same output, any OS).
 2. Open `dist/setup.html` in Chrome or Edge. Enter the owner, project and your contact details (saved automatically), and drag the orange **Prefill Form 6** button to the bookmarks bar.
-3. Open `dist/contracts.html`, add your contracts (click a vendor's name to edit one), and follow the monthly workflow above. When publishing, the **Prefill Form 6** bookmark fills the web form and attaches the Word form; review, tick the verification box, complete the reCAPTCHA and submit yourself.
+3. Open `dist/contracts.html`, add your contracts (click a vendor's name to edit one), and follow the workflow above. When publishing, the **Prefill Form 6** bookmark fills the web form and attaches the Word form; review, tick the verification box, complete the reCAPTCHA and submit yourself.
 
 Nothing is ever submitted automatically. Without Procore, data is stored in the browser (localStorage) only. With Procore, release tracking, owner and lien details are stored on the server and shared by everyone in the same Procore company.
 
@@ -71,21 +62,17 @@ src/
     local-store.js    async data store on localStorage (+ sample data, migration from the prototype)
     remote-store.js   the same interface backed by the server (Procore mode), and DataSource.pick()
     form-bridge.js    opens Form 6 and exchanges messages with the bookmark (Word attachment)
-    package.js        monthly package: picked contracts, checks, the files in the .zip
   documents/
     form6-docx.js     fills the Word template (no libraries)
     form6-pdf.js      draws the filled form as a PDF (no libraries)
     letters-pdf.js    the release letters to the trade and to the owner, on the letterhead
-    zip.js            builds the package .zip
   bookmarklet/
     form6-prefill.js  runs on the ConstructConnect page: fills fields, attaches the Word file
   pages/
     base.css          shared styles (Procore orange)
     index.html        landing page (sign in with Procore; where sign-out and signed-out visits land)
     setup.html        your contact details, bookmark install, preview
-    contracts.html    contract list, package selection
-    package.html      monthly package: owner & project details, checks, previews, .zip download, publication
-    dashboard.html    Packages dashboard: every package, its status and progress
+    contracts.html    contract list; per contract: Form 6 review, PDF, Word, ConstructConnect, Published mark
 templates/
   form6-ca-6-e-2025-11.docx   official Word template
   letterhead-logo.png         logo for the letters (footer lines are in letters-pdf.js)
@@ -105,7 +92,7 @@ dist/                 built pages – open these
 ## How the pieces fit
 
 ```
-package.html ──Publish Form 6──▶ new tab: ConstructConnect Form 6  (#form6once=<values>)
+contracts.html ─Fill ConstructConnect Form─▶ new tab: ConstructConnect Form 6  (#form6once=<values>)
        ▲                                   │ user clicks the bookmark
        │  'form6-prefill-ran' / data        ▼
        └──────── postMessage ─────── bookmark fills the form

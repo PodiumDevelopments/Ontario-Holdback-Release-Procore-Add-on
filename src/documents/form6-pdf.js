@@ -113,8 +113,11 @@ const Form6Pdf = (() => {
 
     y += 26; inline('Intended payment date:', v.paymentDate, 300);
 
-    // No "additional information" section: the release package leaves it out.
-    y = Math.max(y + 60, 640);
+    if (String(v.additionalInfo || '').trim()) {
+      y += 26; text('Additional information about the holdback:', L, y);
+      y += 15; fieldBlock(v.additionalInfo, [], L, 3);
+    }
+    y = Math.max(y + 48, 640);
     inline('Date:', v.noticeDate, 250);
     solid(320, R, y + 3);
     center('(owner)', 320, R, y + 13, 'reg', 7.5);

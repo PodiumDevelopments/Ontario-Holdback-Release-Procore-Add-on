@@ -1,4 +1,4 @@
-# Ontario Holdback Release – Procore add-on – notes for agents
+# HoldbackPro – Procore add-on – notes for agents
 
 Multi-client version of Podium's Procore-connected tool for annual holdback releases (Ontario Form 6), offered to other Procore companies. **Read [docs/multi-client-plan.md](docs/multi-client-plan.md) first**: it is the roadmap, and it says to keep the architecture simple until a few clients sign up.
 

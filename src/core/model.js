@@ -138,7 +138,7 @@ const Form6Model = (() => {
 
   /**
    * Everything Form 6 needs for one contract's anniversary, as semantic values (see Form6Fields).
-   * Uses the current anniversary (cycle) unless `dueISO` names one, e.g. the anniversary in a monthly package.
+   * Uses the current anniversary (cycle) unless `dueISO` names one.
    */
   function formValues({ contract, project, profile, settings, releases, dueISO, noticeDate }) {
     const cyc = dueISO ? { due: Fmt.parseISO(dueISO), dueISO } : cycle(contract, releases);

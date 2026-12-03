@@ -108,3 +108,17 @@ test('anniversaries before the rule starts (Jan 1, 2027) are skipped: the first 
   // Once 2027 has started, last year's unreleased anniversary is overdue as usual
   assert.equal(cycleOn('2028-02-01', '2025-01-05').dueISO, '2028-01-05');
 });
+
+test('Form 6 per contract: that contract only, its own date, holdback and payment date for one anniversary', () => {
+  const c = { ...contract([inv(1, '2027-03-31', '1250.00'), inv(2, '2027-05-31', '9999')]), contractor: 'TEST Concrete Ltd.', poNumber: 'PO-1' };
+  const v = Form6Model.formValues({ contract: c, project: { owner: 'TEST Owner', lienPremises: 'A', lienOffice: 'B' }, profile: { firstName: 'T' },
+                                    settings: { paymentDays: 60 }, releases: {}, dueISO: '2027-04-01', noticeDate: new Date(2027, 3, 5) });
+  assert.deepEqual([v.contractor, v.poNumber, v.owner, v.firstName], ['TEST Concrete Ltd.', 'PO-1', 'TEST Owner', 'T']);
+  assert.equal(v.contractDate, ctx.Fmt.longDate(new Date(2024, 3, 1)));
+  assert.equal(v.holdbackAmount, ctx.Fmt.money(1250));
+  assert.equal(v.paymentDate, ctx.Fmt.longDate(new Date(2027, 4, 31)), 'anniversary + payment days');
+  assert.equal(v.additionalInfo, 'Annual release of holdback for the contract year ending ' + ctx.Fmt.longDate(new Date(2027, 3, 1)) + '.');
+  const own = Form6Model.formValues({ contract: { ...c, paymentDate: '2027-05-15', additionalInfo: 'TEST info' }, project: {}, profile: {},
+                                      settings: { paymentDays: 60 }, releases: {}, dueISO: '2027-04-01' });
+  assert.deepEqual([own.paymentDate, own.additionalInfo], [ctx.Fmt.longDate(new Date(2027, 4, 15)), 'TEST info']);
+});

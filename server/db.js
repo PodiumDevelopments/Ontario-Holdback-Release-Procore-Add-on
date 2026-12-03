@@ -10,10 +10,10 @@
 //                               templateSync?: { templates: [name], users: { [procoreUserId]: template name },
 //                                                syncedAt, syncedBy, error }   (read with an admin's token, see syncProcoreTemplates),
 //                               (access / roleSync: project-role rules from earlier versions, no longer used)
-//                               releases: { [contractId|YYYY-MM-DD]: { processedAt?, releasedAt?, by? } },
-//                               packages: { [id]: { id, projectId, projectName, month, contractIds, items, createdAt, createdBy,
-//                                                   updatedAt, downloadedAt?, downloadedBy?, events: [{ at, by, what }] } },
+//                               releases: { [contractId|YYYY-MM-DD]: { processedAt? (Form 6 published), releasedAt?, by?, contractor?, projectName? } },
+//                               (packages: monthly release packages from earlier versions, dropped on load – see openDb)
 //                               projects: { [projectId]: { name, premises, overrides, contractOverrides, contracts, syncedAt } } } }
+//   signups:   { [email, lower case]: { name, company, email, createdAt, updatedAt } }   (sign up for updates, landing page)
 import { readFileSync, writeFileSync, renameSync, mkdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -21,7 +21,10 @@ export function openDb(dir) {
   mkdirSync(dir, { recursive: true });
   const file = join(dir, 'db.json');
   let data = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
-  data.sessions ||= {}; data.users ||= {}; data.companies ||= {};
+  data.sessions ||= {}; data.users ||= {}; data.companies ||= {}; data.signups ||= {};
+  // No package system any more (2026-12-02): each contract is released on its own. Old package records are dropped;
+  // their Published marks are release records, which stay.
+  for (const c of Object.values(data.companies)) delete c.packages;
 
   let timer = null;
   const flush = () => {
@@ -38,7 +41,7 @@ export function openDb(dir) {
     flush() { if (timer) { clearTimeout(timer); flush(); } },
     company(id) {
       const c = (data.companies[id] ||= {});
-      c.releases ||= {}; c.projects ||= {}; c.packages ||= {};
+      c.releases ||= {}; c.projects ||= {};
       return c;
     },
     project(companyId, projectId) {

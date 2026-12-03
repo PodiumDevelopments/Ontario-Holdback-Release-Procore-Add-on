@@ -23,6 +23,13 @@ export function loadConfig(env = process.env) {
     // Only Procore logins (emails) at these domains may sign in.
     allowedEmailDomains: String(env.ALLOWED_EMAIL_DOMAINS || 'podiumdevelopments.com').split(',')
       .map(s => s.trim().toLowerCase().replace(/^@/, '')).filter(Boolean),
+    // SIGN_IN=off publishes only the landing page and its sign-up form: no sign-in, no app pages, no data API.
+    signInOpen: String(env.SIGN_IN || 'on').trim().toLowerCase() !== 'off',
+    // Email (Resend) for new sign-ups from the landing page. Off unless the key, sender and recipient are all set.
+    resendApiKey: env.RESEND_API_KEY || '',
+    resendApiUrl: (env.RESEND_API_URL || 'https://api.resend.com').replace(/\/+$/, ''),
+    emailFrom: (env.EMAIL_FROM || '').trim(),
+    signupNotifyTo: String(env.SIGNUP_NOTIFY_TO || '').split(',').map(s => s.trim()).filter(Boolean),
     secureCookies: appUrl.startsWith('https://')
   };
   config.procoreConfigured = !!(config.clientId && config.clientSecret);

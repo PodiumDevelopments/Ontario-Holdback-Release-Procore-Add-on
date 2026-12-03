@@ -69,19 +69,6 @@ const RemoteStore = (() => {
 
     async loadSampleData() { throw new Error('Sample data is only available in local mode.'); },
 
-    // ---------- monthly release packages (saved in the server's data file, shared within the Procore company) ----------
-    async listPackages() { try { return await api('GET', '/api/packages'); } catch (e) { if (e.status === 409) return []; throw e; } },
-    /** Save the package for the selected project and month (updates it if one exists). */
-    savePackage: ({ month, contractIds, items }) => api('POST', '/api/packages', { month, contractIds, items }),
-    getPackage: id => api('GET', '/api/packages/' + encodeURIComponent(id)),
-    updatePackage: (id, patch) => api('PATCH', '/api/packages/' + encodeURIComponent(id), patch),
-    deletePackage: id => api('DELETE', '/api/packages/' + encodeURIComponent(id), {}),
-    /** Make the package's project the selected one, so its contracts load. */
-    async openPackageProject(pkg) {
-      const s = await api('GET', '/api/session');
-      if (s.projectId !== pkg.projectId) { await this.select(s.companyId, pkg.projectId); }
-    },
-
     /** Link to the contract (commitment) in Procore's web app, or null. */
     procoreLink(c) {
       const web = this.sessionInfo && this.sessionInfo.procoreWebUrl;
@@ -161,11 +148,11 @@ const DataSource = {
   showNoAccess(session) {
     const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const who = session.user ? session.user.name || session.user.login : '';
-    document.title = 'Annual Holdback Release – No access';
+    document.title = 'HoldbackPro – No access';
     document.body.innerHTML = `<main style="min-height:100vh;max-width:420px;margin:0 auto;padding:24px 16px;box-sizing:border-box;display:flex;
         flex-direction:column;justify-content:center;align-items:center;text-align:center">
       <h1 style="font-size:22px;margin:0 0 8px">No access</h1>
-      <p style="margin:0 0 20px;color:var(--muted,#5f6b7a);font-size:14.5px">${esc(session.noAccessMessage || 'You don\'t have access to Annual Holdback Release. Ask an app admin for access.')}</p>
+      <p style="margin:0 0 20px;color:var(--muted,#5f6b7a);font-size:14.5px">${esc(session.noAccessMessage || 'You don\'t have access to HoldbackPro. Ask an app admin for access.')}</p>
       ${who ? `<p style="margin:0 0 16px;font-size:13px;color:var(--muted,#5f6b7a)">Signed in as ${esc(who)}</p>` : ''}
       <button type="button" class="btn" id="no-access-signout">Sign out</button>
     </main>`;

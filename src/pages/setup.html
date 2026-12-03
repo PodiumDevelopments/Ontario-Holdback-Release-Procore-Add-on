@@ -16,19 +16,21 @@
   .b-ready { background: var(--ok-soft); color: var(--ok); }
   .b-missing { background: #fee4e2; color: var(--red); }
   .b-inactive { background: #eef0f3; color: #475467; }
+  .bm-row { display: flex; align-items: center; gap: 12px; margin: 0; }
+  #bookmark { cursor: grab; }
 </style>
 </head>
 <body>
 <header class="app-banner"><div class="inner">
-  <a class="brand" href="index.html" title="Home"><img class="brand-logo" alt="Podium"><span>Annual Holdback Release</span></a>
-  <nav class="app-nav"><a href="contracts.html">Contracts</a><a href="dashboard.html">Packages</a><a href="setup.html" class="on">Setup</a></nav>
+  <a class="brand" href="index.html" title="Home"><img class="brand-logo" alt="Podium"><span>HoldbackPro</span></a>
+  <nav class="app-nav"><a href="contracts.html">Contracts</a><a href="setup.html" class="on">Setup</a></nav>
   <div class="app-user" id="app-user" hidden><span class="avatar" id="app-avatar"></span><span id="app-user-name"></span><button type="button" id="app-signout">Sign out</button></div>
 </div></header>
 <main>
   <h1>Setup</h1>
 
   <form id="setup" autocomplete="off">
-    <fieldset id="profile-box"><legend>Letter Details</legend>
+    <fieldset id="profile-box"><legend>Publisher Details</legend>
       <div class="grid2">
         <div class="field"><label for="firstName">First name</label><input id="firstName" data-profile="firstName"></div>
         <div class="field"><label for="lastName">Last name</label><input id="lastName" data-profile="lastName"></div>
@@ -40,6 +42,10 @@
       <div id="proj-box"><p class="hint"><span class="spinner" role="status" aria-label="Loading"></span>Loading the project…</p></div>
     </fieldset>
 
+    <fieldset id="bookmark-box"><legend>ConstructConnect Bookmark</legend>
+      <p class="bm-row"><a class="btn" id="bookmark" href="#">Prefill Form 6</a><span class="meta">Drag to your bookmarks bar.</span></p>
+    </fieldset>
+
     <div class="save-row">
       <button type="submit" class="primary" id="save" disabled>Save</button>
       <span class="save-status" id="status"></span>
@@ -48,6 +54,7 @@
 </main>
 
 <!-- @base64 letterhead-logo templates/letterhead-logo.png -->
+<!-- @base64 bookmarklet src/bookmarklet/form6-prefill.js -->
 <!-- @js src/core/form6-fields.js -->
 <!-- @js src/core/format.js -->
 <!-- @js src/core/model.js -->
@@ -82,6 +89,11 @@
     $('save').disabled = false;
     setStatus('Name filled in from your Procore account – click Save to keep it');
   }
+
+  // ---------- the "Prefill Form 6" bookmark for the ConstructConnect Form 6 page ----------
+  const bmBytes = Uint8Array.from(atob($('bookmarklet').textContent.trim()), c => c.charCodeAt(0));
+  $('bookmark').href = 'javascript:' + encodeURIComponent(new TextDecoder().decode(bmBytes));
+  $('bookmark').addEventListener('click', e => e.preventDefault());   // only works on the ConstructConnect page
 
   // ---------- the selected project: owner and lien details ----------
   const PROJECT_FIELDS = [

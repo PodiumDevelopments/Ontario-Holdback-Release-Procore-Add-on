@@ -6,6 +6,7 @@ import { randomId, makeSealer, safeEqual } from './crypto.js';
 import { authorizeUrl, exchangeCode, revokeToken } from './procore/oauth.js';
 import { ProcoreClient, ProcoreError } from './procore/client.js';
 import { listCompanies, listProjects, syncProject } from './procore/sync.js';
+import { makeMailer } from './email.js';
 
 const COOKIE = 'form6_sid';
 const SESSION_IDLE_MS = 14 * 24 * 3600 * 1000;
@@ -16,7 +17,7 @@ const CONTRACT_OVERRIDE_KEYS = ['paymentDate', 'additionalInfo', 'owner', 'premi
 const DEFAULT_SETTINGS = { paymentDays: 60, attachWord: true };
 // App permissions, set by an admin on the Admin page:
 //   admin  – everything, plus the Admin page (see users, set permissions, make other admins)
-//   editor – create, edit and delete packages, mark Form 6s published, edit contract and project details
+//   editor – mark Form 6s published, edit contract and project details
 //   viewer – view only (pages, previews and downloads)
 //   none   – no access to the app
 // Each person's permission comes from, in order: ADMIN_EMAILS (always admin) → a permission set for that person →
@@ -29,6 +30,13 @@ const FRAME_ANCESTORS = "'self' https://*.procore.com";
 const HANDOFF_TTL_MS = 2 * 60 * 1000;          // a pop-up sign-in's one-time code must be redeemed by the embedded page this soon
 /** Where to go after sign-in: one of this app's pages, with an optional simple query (e.g. ?companyid=1&projectid=2). */
 const safeReturnTo = (v, dflt) => /^\/[\w-]+\.html(\?[\w.%=&-]*)?$/.test(v || '') ? v : dflt;
+// Sign up for updates (public, from the landing page): a cap on sign-ups per window across everyone, and on the list size.
+const SIGNUP_WINDOW_MS = 10 * 60 * 1000;
+const SIGNUP_PER_WINDOW = 100;
+const SIGNUP_MAX = 10_000;
+// What the server answers while sign-in is closed (SIGN_IN=off); every other page goes to the landing page.
+const LANDING_ONLY = new Set(['GET /', 'GET /index.html', 'GET /api/session', 'POST /api/updates']);
+const EMAIL_RE =/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
 // Bump when server/procore/sync.js starts producing new or different contract data, so cached projects re-sync.
 //   2: released retainage per invoice   3: commitment type
 const SYNC_VERSION = 3;
@@ -49,6 +57,18 @@ export function createApp({ config, db, distDir }) {
   // context); the iframe gets its own cookie through the pop-up sign-in handoff below. Plain http (local dev) keeps Lax.
   const cookieAttrs = config.secureCookies ? 'SameSite=None; Secure; Partitioned' : 'SameSite=Lax';
   const handoffs = new Map();   // one-time code -> { userId, expiresAt }   (pop-up sign-in -> embedded page)
+  let signupWindow = { startedAt: 0, count: 0 };
+  const mailer = config.signupNotifyTo.length ? makeMailer(config) : null;
+  /** Emails a new sign-up to SIGNUP_NOTIFY_TO, in the background: a failed email never fails the sign-up (it's saved). */
+  function notifySignup(s) {
+    if (!mailer) return;
+    const oneLine = v => String(v).replace(/[\r\n]+/g, ' ');
+    mailer({
+      to: config.signupNotifyTo,
+      subject: `New HoldbackPro sign-up: ${oneLine(s.name)}${s.company ? ' – ' + oneLine(s.company) : ''}`,
+      text: `Name: ${oneLine(s.name)}\nCompany: ${oneLine(s.company) || '–'}\nEmail: ${s.email}\nSigned up: ${s.createdAt}\n`
+    }).catch(err => console.error('Sign-up email failed:', err.message));
+  }
 
   // ---------- sessions ----------
   function readSession(req) {
@@ -108,7 +128,7 @@ export function createApp({ config, db, distDir }) {
   }
   const noAccessMessage = user => {
     const company = user.companyId && db.company(user.companyId).name;
-    return `You don't have access to Annual Holdback Release${company ? ' in ' + company : ''}. Ask an app admin for access.`;
+    return `You don't have access to HoldbackPro${company ? ' in ' + company : ''}. Ask an app admin for access.`;
   };
 
   // ---------- permissions ----------
@@ -149,7 +169,7 @@ export function createApp({ config, db, distDir }) {
     }
   }
   const canEdit = user => ['admin', 'editor'].includes(roleOf(user));
-  /** The signed-in user, if they may change packages and release tracking. */
+  /** The signed-in user, if they may change release tracking and contract or project details. */
   function editor(req) {
     const u = currentUser(req);
     if (!canEdit(u)) throw new HttpError(403, 'You have view-only access. Ask an admin for edit access.');
@@ -204,12 +224,13 @@ export function createApp({ config, db, distDir }) {
   const isoOf = ms => (ms ? new Date(ms).toISOString() : null);
   /**
    * One person for the Admin page's activity log: their permission (from the rules), their company permission template,
-   * when they signed in, and what they did on packages in this company (package events are recorded by name).
+   * when they signed in, and the Form 6s they marked published in this company (release records keep who marked them, by name).
    */
   function userView(user, companyId) {
     const name = displayName(user);
-    const packages = companyId ? Object.values(db.company(companyId).packages || {}) : [];
-    const mine = packages.flatMap(pk => (pk.events || []).filter(e => e.by === name).map(e => ({ ...e, month: pk.month, projectName: pk.projectName || '' })));
+    const releases = companyId ? Object.entries(db.company(companyId).releases) : [];
+    const mine = releases.filter(([, r]) => r.by === name && r.processedAt)
+      .map(([key, r]) => ({ at: r.processedAt, what: 'Form 6 published' + (r.contractor ? ' – ' + r.contractor : ''), dueISO: key.split('|')[1], projectName: r.projectName || '' }));
     const last = mine.sort((a, b) => String(b.at).localeCompare(String(a.at)))[0] || null;
     return {
       id: user.id, name, login: user.login || '', fixedAdmin: isFixedAdmin(user),
@@ -218,9 +239,8 @@ export function createApp({ config, db, distDir }) {
       firstSignInAt: isoOf(user.firstSignInAt), lastSignInAt: isoOf(user.lastSignInAt), signIns: user.signIns || 0,
       // Their company permission template in Procore ('' when they have none, or before the first sync).
       procoreTemplate: procoreTemplateOf(user, companyId),
-      packagesCreated: packages.filter(pk => pk.createdBy === name).length,
-      actions: mine.length,
-      lastAction: last ? { at: last.at, what: last.what, month: last.month, projectName: last.projectName } : null
+      published: mine.length,
+      lastAction: last
     };
   }
 
@@ -272,34 +292,6 @@ export function createApp({ config, db, distDir }) {
       syncedAt: new Date(sel.stored.syncedAt).toISOString(),
       contracts: (sel.stored.contracts || []).map(c => ({ ...c, projectId, ...sel.stored.contractOverrides[c.id] }))
     };
-  }
-
-  // ---------- packages ----------
-  const knownContractIds = (stored, ids) => {
-    const known = new Set((stored.contracts || []).map(c => c.id));
-    return [...new Set((Array.isArray(ids) ? ids : []).map(String))].filter(id => known.has(id)).slice(0, 500);
-  };
-  const addEvent = (p, by, what) => { (p.events ||= []).push({ at: new Date().toISOString(), by, what }); p.events = p.events.slice(-50); };
-  const cleanItems = items => items.slice(0, 500).map(i => ({
-    contractId: String(i.contractId || '').slice(0, 100),
-    contractor: String(i.contractor || '').slice(0, 200),
-    dueISO: /^\d{4}-\d{2}-\d{2}$/.test(i.dueISO) ? i.dueISO : '',
-    amount: Math.round((Number(i.amount) || 0) * 100) / 100
-  })).filter(i => i.contractId && i.dueISO);
-  /** A package of this user's company, if they can see its project in Procore. */
-  async function packageFor(u, id) {
-    if (!u.companyId) throw new HttpError(409, 'Choose a Procore company first.');
-    const p = db.company(u.companyId).packages[id];
-    if (!p) throw new HttpError(404, 'Package not found.');
-    if (!(await projectsFor(u, u.companyId)).some(x => x.procoreId === p.projectId)) throw new HttpError(403, 'You do not have access to this package\'s project in Procore.');
-    return { companyId: u.companyId, p };
-  }
-  /** The package plus the release records of its items, so pages can work out its status. */
-  function packageView(companyId, p) {
-    const all = db.company(companyId).releases;
-    const releases = {};
-    (p.items || []).forEach(i => { const k = i.contractId + '|' + i.dueISO; if (all[k]) releases[k] = all[k]; });
-    return { ...p, projectAppId: appProjectId(p.projectId), releases };
   }
 
   function releasesFor(companyId, contractIds) {
@@ -403,6 +395,7 @@ export function createApp({ config, db, distDir }) {
       const user = found && allowedLogin(found.login) ? found : null;
       return {
         procore: config.procoreConfigured,
+        signInOpen: config.signInOpen,
         signedIn: !!(user && user.tokens),
         user: user ? { name: displayName(user), login: user.login } : null,
         role: user ? roleOf(user) : null,
@@ -413,6 +406,26 @@ export function createApp({ config, db, distDir }) {
         projectId: user ? user.projectId || null : null,
         procoreWebUrl: config.webUrl
       };
+    },
+
+    // ---------- sign up for updates (public: anyone on the landing page, no sign-in) ----------
+    'POST /api/updates': async (req, res, url, body) => {
+      const name = String(body.name || '').trim().slice(0, 120);
+      const company = String(body.company || '').trim().slice(0, 160);
+      const email = String(body.email || '').trim().toLowerCase();
+      if (!name || email.length > 200 || !EMAIL_RE.test(email)) throw new HttpError(400, 'Enter your name and a valid email.');
+      // Hidden field people never fill in: answer as usual, keep nothing.
+      if (String(body.website || '').trim()) return { ok: true };
+      if (Date.now() - signupWindow.startedAt > SIGNUP_WINDOW_MS) signupWindow = { startedAt: Date.now(), count: 0 };
+      if (++signupWindow.count > SIGNUP_PER_WINDOW) throw new HttpError(429, 'Too many sign-ups right now. Try again in a few minutes.');
+      const now = new Date().toISOString();
+      const existing = db.data.signups[email];
+      if (!existing && Object.keys(db.data.signups).length >= SIGNUP_MAX) throw new HttpError(503, 'Sign-ups are closed for now.');
+      db.data.signups[email] = { name, company, email, createdAt: existing ? existing.createdAt : now, updatedAt: now };
+      db.save();
+      if (!existing) notifySignup(db.data.signups[email]);
+      // Same answer for new and repeat sign-ups, so the form doesn't reveal who is on the list.
+      return { ok: true };
     },
 
     'GET /api/companies': async (req) => listCompanies(clientFor(signedInUser(req))),
@@ -504,7 +517,9 @@ export function createApp({ config, db, distDir }) {
           if (!(k in (body.patch || {}))) continue;
           if (body.patch[k] == null) delete r[k]; else r[k] = new Date(body.patch[k]).toISOString();
         }
-        if (r.processedAt || r.releasedAt) all[key] = { ...r, by: displayName(u) }; else delete all[key];
+        const c = sel.stored.contracts.find(x => x.id === contractId);
+        if (r.processedAt || r.releasedAt) all[key] = { ...r, by: displayName(u), contractor: c.contractor || '', projectName: sel.project.name || '' };
+        else delete all[key];
       }
       db.save();
       return { ok: true };
@@ -517,69 +532,6 @@ export function createApp({ config, db, distDir }) {
       db.save();
       return u.profile;
     },
-    // ---------- monthly release packages (one per project and month) ----------
-    'GET /api/packages': async (req) => {
-      const u = currentUser(req);
-      if (!u.companyId) return [];
-      const allowed = new Set((await projectsFor(u, u.companyId)).map(p => p.procoreId));
-      return Object.values(db.company(u.companyId).packages)
-        .filter(p => allowed.has(p.projectId))
-        .map(p => packageView(u.companyId, p))
-        .sort((a, b) => b.month.localeCompare(a.month) || a.projectName.localeCompare(b.projectName));
-    },
-    'POST /api/packages': async (req, res, url, body) => {
-      const u = editor(req), sel = await selected(u);
-      const month = String(body.month || '');
-      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new HttpError(400, 'Choose a month for the package.');
-      const contractIds = knownContractIds(sel.stored, body.contractIds);
-      if (!contractIds.length) throw new HttpError(400, 'Pick at least one contract from this project.');
-      const packages = db.company(sel.companyId).packages;
-      // One package per project and month (older one-time catch-up records, kind 'catchup', are never reused)
-      let p = Object.values(packages).find(x => x.projectId === sel.project.procoreId && (x.kind || 'monthly') === 'monthly' && x.month === month);
-      const now = new Date().toISOString(), by = displayName(u);
-      const items = Array.isArray(body.items) ? cleanItems(body.items).filter(i => contractIds.includes(i.contractId)) : null;
-      if (p) {
-        Object.assign(p, { contractIds, projectName: sel.project.name, updatedAt: now });
-        if (items) p.items = items;
-        addEvent(p, by, `Contracts updated (${contractIds.length})`);
-      } else {
-        const id = randomId(12);
-        p = packages[id] = { id, kind: 'monthly', projectId: sel.project.procoreId, projectName: sel.project.name, month, contractIds, items: items || [],
-                             createdAt: now, createdBy: by, updatedAt: now, events: [] };
-        addEvent(p, by, `Created with ${contractIds.length} contract${contractIds.length === 1 ? '' : 's'}`);
-      }
-      db.save();
-      return packageView(sel.companyId, p);
-    },
-    'GET /api/packages/:id': async (req, res, url, body, id) => {
-      const u = currentUser(req), { companyId, p } = await packageFor(u, id);
-      return packageView(companyId, p);
-    },
-    'PATCH /api/packages/:id': async (req, res, url, body, id) => {
-      const u = editor(req), { companyId, p } = await packageFor(u, id);
-      const now = new Date().toISOString(), by = displayName(u);
-      if (body.status !== undefined && !['open', 'closed'].includes(body.status)) throw new HttpError(400, 'Status must be open or closed.');
-      if (Array.isArray(body.contractIds)) {
-        const ids = knownContractIds(db.project(companyId, p.projectId), body.contractIds);
-        if (!ids.length) throw new HttpError(400, 'A package needs at least one contract.');
-        p.contractIds = ids; addEvent(p, by, `Contracts updated (${ids.length})`);
-      }
-      if (Array.isArray(body.items)) p.items = cleanItems(body.items);
-      if (body.downloaded) { p.downloadedAt = now; p.downloadedBy = by; addEvent(p, by, 'Package downloaded'); }
-      if (body.status === 'closed' && !p.closedAt) { p.closedAt = now; p.closedBy = by; addEvent(p, by, 'Closed'); }
-      else if (body.status === 'open' && p.closedAt) { delete p.closedAt; delete p.closedBy; addEvent(p, by, 'Reopened'); }
-      if (typeof body.event === 'string' && body.event.trim()) addEvent(p, by, body.event.trim().slice(0, 200));
-      p.updatedAt = now;
-      db.save();
-      return packageView(companyId, p);
-    },
-    'DELETE /api/packages/:id': async (req, res, url, body, id) => {
-      const u = editor(req), { companyId, p } = await packageFor(u, id);
-      delete db.company(companyId).packages[p.id];
-      db.save();
-      return { ok: true };
-    },
-
     'GET /api/settings': async (req) => ({ ...DEFAULT_SETTINGS, ...currentUser(req).settings }),
     'PUT /api/settings': async (req, res, url, body) => {
       const u = currentUser(req);
@@ -617,6 +569,13 @@ export function createApp({ config, db, distDir }) {
       };
     },
 
+    // Update sign-ups from the landing page: server admins (ADMIN_EMAILS) only, never a client company's own admins.
+    'GET /api/admin/signups': async (req) => {
+      const me = currentUser(req);
+      if (!isFixedAdmin(me)) throw new HttpError(403, 'Only server admins can see update sign-ups.');
+      return Object.values(db.data.signups).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
+    },
+
     // Access by Procore company permission template, for the admin's selected company.
     'PUT /api/admin/access': async (req, res, url, body) => {
       const me = admin(req);
@@ -640,7 +599,7 @@ export function createApp({ config, db, distDir }) {
 
   function route(method, path) {
     if (routes[method + ' ' + path]) return [routes[method + ' ' + path]];
-    const m = path.match(/^\/api\/(contracts|packages|company-projects)\/([\w-]+)$/);
+    const m = path.match(/^\/api\/(contracts|company-projects)\/([\w-]+)$/);
     const fn = m && routes[`${method} /api/${m[1]}/:id`];
     return fn ? [fn, m[2]] : null;
   }
@@ -663,6 +622,11 @@ export function createApp({ config, db, distDir }) {
     res.setHeader('Referrer-Policy', 'same-origin');
     const url = new URL(req.url, config.appUrl);
     try {
+      // Sign-in closed (SIGN_IN=off): only the landing page, its sign-up form and the session check it reads.
+      if (!config.signInOpen && !LANDING_ONLY.has(req.method + ' ' + url.pathname)) {
+        if (req.method === 'GET' && !url.pathname.startsWith('/api/')) return redirect(res, '/');
+        throw new HttpError(404, 'Not found');
+      }
       const r = route(req.method, url.pathname);
       if (!r) {
         if (req.method === 'GET' && await serveStatic(res, url.pathname)) return;

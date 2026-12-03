@@ -2,6 +2,7 @@
 //   npm run dev:fake      then open http://localhost:3000/setup.html
 // Sign-in is approved automatically. Nothing here talks to the real Procore.
 import { createServer } from 'node:http';
+import { existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../server/config.js';
@@ -9,7 +10,7 @@ import { openDb } from '../server/db.js';
 import { createApp } from '../server/app.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const FAKE_PORT = 4010, APP_PORT = Number(process.env.PORT) || 3000;
+const FAKE_PORT = Number(process.env.FAKE_PORT) || 4010, APP_PORT = Number(process.env.PORT) || 3000;
 
 // ---------- TEST data, dated around today so anniversaries show up ----------
 const iso = d => d.toISOString().slice(0, 10);
@@ -79,7 +80,12 @@ const fake = createServer(async (req, res) => {
 fake.listen(FAKE_PORT);
 
 const fakeUrl = 'http://localhost:' + FAKE_PORT;
+// Only the sign-up email settings come from .env (real Resend, real emails); everything else here is fake.
+if (existsSync(join(root, '.env'))) process.loadEnvFile(join(root, '.env'));
+const emailEnv = Object.fromEntries(['RESEND_API_KEY', 'RESEND_API_URL', 'EMAIL_FROM', 'SIGNUP_NOTIFY_TO']
+  .filter(k => process.env[k]).map(k => [k, process.env[k]]));
 const config = loadConfig({
+  ...emailEnv,
   PROCORE_CLIENT_ID: 'dev', PROCORE_CLIENT_SECRET: 'dev', PROCORE_LOGIN_URL: fakeUrl, PROCORE_API_URL: fakeUrl,
   APP_URL: 'http://localhost:' + APP_PORT, PORT: String(APP_PORT), SESSION_SECRET: 'dev-only-secret-not-for-real-use-0000000',
   DATA_DIR: join(root, 'data', 'dev-fake'),
@@ -88,4 +94,9 @@ const config = loadConfig({
   ALLOWED_EMAIL_DOMAINS: 'example.com'
 });
 createServer(createApp({ config, db: openDb(config.dataDir), distDir: join(root, 'dist') }))
-  .listen(APP_PORT, () => console.log(`Fake-Procore dev server on ${config.appUrl}/setup.html (TEST data only)`));
+  .listen(APP_PORT, () => {
+    console.log(`Fake-Procore dev server on ${config.appUrl}/setup.html (TEST data only)`);
+    console.log(config.resendApiKey && config.emailFrom && config.signupNotifyTo.length
+      ? `Sign-up emails: on, to ${config.signupNotifyTo.join(', ')} (real emails, through Resend)`
+      : 'Sign-up emails: off (set RESEND_API_KEY, EMAIL_FROM and SIGNUP_NOTIFY_TO in .env)');
+  });
